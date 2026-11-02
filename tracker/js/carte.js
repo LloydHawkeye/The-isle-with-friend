@@ -33,7 +33,7 @@
       this.IH = image.naturalHeight;
       this.s = 0.1; this.ox = 0; this.oy = 0; this.dpr = 1;
       this.calques = { migration: true, patrol: true, sanctuary: true, noms: true, water: true, routes: true,
-        trace: true, tracesAmis: true, nomsRoutes: false, animals: false, plants: false, earth: false };
+        trace: true, tracesAmis: true, animals: false, plants: false, earth: false };
       this.filtres = {};     // 'animals:boar' -> false pour masquer une espèce
       this.visitees = new Set();
       this.joueur = null;
@@ -248,9 +248,6 @@
           if (/^Swamp Spawner/.test(z.name) && largeurAffichee < 4000) continue;
           this._texte(z.name, this.centres.get(z.id), '#ffffff', STYLES[z.kind].nom);
         }
-      }
-      if (k.routes && k.nomsRoutes && largeurAffichee > 2500) {
-        for (const r of c.routes) this._texte(r.name, r.points[Math.floor(r.points.length / 2)], '#f0d9a8', 11);
       }
       if (k.water) {
         for (const w of c.waterLabels) this._texte(w.name.replace(/<br>/gi, ' '), w.point, '#8fd3ff', 11);

@@ -26,7 +26,7 @@
   // Conditions Prime : voir travail/fiche-elder.md (8 ou 10 selon les sources)
   // « À faire » (type auto / statut / manuel) puis « à ne pas perdre » (type passif : acquises par défaut).
   const CONDITIONS = [
-    { id: 'sanctuaire', nom: 'Visiter un sanctuaire (juvénile, avant 50 %)', type: 'auto' },
+    { id: 'sanctuaire', nom: 'Visiter un sanctuaire', type: 'auto' },
     { id: 'migration2', nom: 'Visiter 2 zones de migration', type: 'auto' },
     { id: 'mmz', nom: 'Visiter une migration de masse (MMZ)', type: 'inactive' },
     { id: 'patrouille4', nom: 'Visiter 4 zones de patrouille', type: 'auto' },
@@ -39,9 +39,6 @@
     { id: 'petite', nom: 'Seuil requis (petite espèce : 4, sinon 5)', type: 'seuil' },
   ];
   const LIMITE_PRIME = 0.75;
-  // Guides (theisle.info, evrimaquickguide) : le sanctuaire doit être visité « en étant juvénile ». Seuil exact non publié :
-  // 50 % (début du stade subadulte, 2e slot de mutation) est une hypothèse prudente, à ajuster ici.
-  const LIMITE_JUVENILE = 0.5;
   const VITESSE_MAX = 3500;   // unités du jeu par seconde (~126 km/h), au-delà une lecture est suspecte
   const SEUIL_STATUT = 0.015; // même statut : ≤ 0.008 mesuré (y compris couleurs saturées) ; statuts différents : ≥ 0.033
   const STABILITE_STATUT = 3; // une ligne inconnue doit être vue identique sur 3 lectures de suite
@@ -137,13 +134,11 @@
 
   // ---------- Conditions Prime ----------
   const avantLimite = x => x.croissance == null || x.croissance < LIMITE_PRIME;
-  const juvenile = x => x.croissance == null || x.croissance < LIMITE_JUVENILE;
   function evaluer() {
     const visites = Object.values(vie.zones).filter(avantLimite);
     const nb = k => visites.filter(z => z.kind === k).length;
-    const sanctuaires = visites.filter(z => z.kind === 'sanctuary'), jeunes = sanctuaires.filter(juvenile).length;
     const detail = {
-      sanctuaire: [jeunes >= 1, jeunes ? '1/1' : sanctuaires.length ? `vu à ${pct(sanctuaires[0].croissance)} : trop tard` : '0/1'],
+      sanctuaire: [nb('sanctuary') >= 1, `${nb('sanctuary')}/1`],
       migration2: [nb('migration') >= 2, `${nb('migration')}/2`],
       mmz: [visites.some(z => z.kind === 'migration' && /MMZ/i.test(z.nom)), ''],
       patrouille4: [nb('patrol') >= 4, `${nb('patrol')}/4`],
@@ -829,8 +824,7 @@
     };
     $('calques').replaceChildren(
       caseCalque('migration', 'Migrations', '#2ee66b'), caseCalque('patrol', 'Patrouilles', '#ffe83a'), caseCalque('sanctuary', 'Sanctuaires', '#ff9a1f'),
-      caseCalque('noms', 'Noms des zones'), caseCalque('water', 'Points d’eau'), caseCalque('routes', 'Routes'), caseCalque('nomsRoutes', 'Noms des routes (ponts…)'),
-      caseCalque('trace', 'Mon trajet'), caseCalque('tracesAmis', 'Trajets des amis'),
+      caseCalque('noms', 'Noms des zones'), caseCalque('water', 'Points d’eau'), caseCalque('routes', 'Routes'),      caseCalque('trace', 'Mon trajet'), caseCalque('tracesAmis', 'Trajets des amis'),
       groupe('Animaux', 'animals', parCle('animals'), 'Points : emplacements repérés. Zones pointillées : zones où le jeu fait réapparaître l’animal (max et délai en zoomant).'),
       groupe('Plantes', 'plants', parCle('plants')),
       groupe('Sel, gastrolithes, boue', 'earth', parCle('earth')));
