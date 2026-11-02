@@ -26,7 +26,7 @@
   // Conditions Prime : voir travail/fiche-elder.md (8 ou 10 selon les sources)
   // « À faire » (type auto / statut / manuel) puis « à ne pas perdre » (type passif : acquises par défaut).
   const CONDITIONS = [
-    { id: 'sanctuaire', nom: 'Visiter un sanctuaire', type: 'auto' },
+    { id: 'sanctuaire', nom: 'Visiter un sanctuaire (juvénile, avant 50 %)', type: 'auto' },
     { id: 'migration2', nom: 'Visiter 2 zones de migration', type: 'auto' },
     { id: 'mmz', nom: 'Visiter une migration de masse (MMZ)', type: 'inactive' },
     { id: 'patrouille4', nom: 'Visiter 4 zones de patrouille', type: 'auto' },
@@ -39,6 +39,9 @@
     { id: 'petite', nom: 'Seuil requis (petite espèce : 4, sinon 5)', type: 'seuil' },
   ];
   const LIMITE_PRIME = 0.75;
+  // Guides (theisle.info, evrimaquickguide) : le sanctuaire doit être visité « en étant juvénile ». Seuil exact non publié :
+  // 50 % (début du stade subadulte, 2e slot de mutation) est une hypothèse prudente, à ajuster ici.
+  const LIMITE_JUVENILE = 0.5;
   const VITESSE_MAX = 3500;   // unités du jeu par seconde (~126 km/h), au-delà une lecture est suspecte
   const SEUIL_STATUT = 0.015; // même statut : ≤ 0.008 mesuré (y compris couleurs saturées) ; statuts différents : ≥ 0.033
   const STABILITE_STATUT = 3; // une ligne inconnue doit être vue identique sur 3 lectures de suite
@@ -68,6 +71,8 @@
     reglages.filtres = {};   // les catégories sont désormais des cases maîtresses : on repart d'un état cohérent
     reglages.calques = null;
   }
+  // Statuts appris : v2 = remise à zéro unique (des lignes de décor ont pu être mémorisées comme « Perfect Diet » & co).
+  if (stock.lire('versionStatuts', 1) !== 2) { stock.ecrire('statuts', null); stock.ecrire('versionStatuts', 2); }
   let gabarits = stock.lire('gabarits', null);
   let statutsConnus = stock.lire('statuts', null);
   let gabaritsLettres = [];   // appris à chaque démarrage sur le texte de la capture de référence
@@ -132,11 +137,13 @@
 
   // ---------- Conditions Prime ----------
   const avantLimite = x => x.croissance == null || x.croissance < LIMITE_PRIME;
+  const juvenile = x => x.croissance == null || x.croissance < LIMITE_JUVENILE;
   function evaluer() {
     const visites = Object.values(vie.zones).filter(avantLimite);
     const nb = k => visites.filter(z => z.kind === k).length;
+    const sanctuaires = visites.filter(z => z.kind === 'sanctuary'), jeunes = sanctuaires.filter(juvenile).length;
     const detail = {
-      sanctuaire: [nb('sanctuary') >= 1, `${nb('sanctuary')}/1`],
+      sanctuaire: [jeunes >= 1, jeunes ? '1/1' : sanctuaires.length ? `vu à ${pct(sanctuaires[0].croissance)} : trop tard` : '0/1'],
       migration2: [nb('migration') >= 2, `${nb('migration')}/2`],
       mmz: [visites.some(z => z.kind === 'migration' && /MMZ/i.test(z.nom)), ''],
       patrouille4: [nb('patrol') >= 4, `${nb('patrol')}/4`],
@@ -367,7 +374,7 @@
       const connu = nomConnu(lu.texte);
       const nom = connu || nomDepuisTexte(lu.texte), categorie = classerTexte(lu.texte);
       // Infertilité / spasmes : on préfère une fausse alerte à un oubli, d'où une tolérance plus large.
-      const sur = connu || (nom.length >= 3 && (lu.moyenne <= SEUIL_TEXTE || (categorie !== 'neutre' && lu.moyenne <= 0.08)));
+      const sur = connu || (nom.length >= 3 && (lu.moyenne <= SEUIL_TEXTE || (categorie !== 'neutre' && nom.length >= 8 && lu.moyenne <= 0.08)));
       if (sur) {
         const s = { nom, categorie, f: l.f, auto: true };
         statutsConnus.push(s);
@@ -390,17 +397,33 @@
   }
 
   // ---------- Analyse d'une image ----------
+  // Une lecture nette (écart < 0,06) est prise telle quelle. Une lecture un peu moins nette (jusqu'à 0,10, pluie ou fond clair
+  // derrière le TAB) n'est acceptée que si elle reste plausible par rapport à la dernière position connue.
+  function lectureAcceptee(l, champ) {
+    if (!l) return null;
+    if (l.ok) return l.valeur;
+    const d = vie.derniere;
+    if (!l.plausible || !d) return null;
+    const v = parseFloat(l.texte.replace(/,/g, '')), dt = Math.min(120, Math.max(1, (Date.now() - d.t) / 1000));
+    return Math.abs(v - d[champ]) <= VITESSE_MAX * dt + 500 ? v : null;
+  }
+
   function traiterAnalyse(r, ctx) {
-    $('etatTab').textContent = r.tab ? 'TAB ouvert : lecture' : 'En attente du TAB';
-    $('etatTab').className = 'pastille ' + (r.tab ? 'ok' : 'attente');
+    const lat = r.tab ? lectureAcceptee(r.lat, 'lat') : null, long = r.tab ? lectureAcceptee(r.long, 'long') : null;
+    // TAB « confirmé » = au moins une coordonnée lue pour de bon. Un cadre cyan du jeu, ou une scène claire, peut ressembler
+    // à l'onglet : sans cette confirmation, on lisait des « statuts » dans le décor (herbe, pluie…).
+    const confirme = lat != null || long != null;
+    $('etatTab').textContent = confirme ? 'TAB ouvert : lecture' : 'En attente du TAB';
+    $('etatTab').className = 'pastille ' + (confirme ? 'ok' : 'attente');
     $('perf').textContent = `${r.ms.toFixed(0)} ms`;
     rendreDiagnostic(r, ctx);
     if (!r.tab) return;
     // Images des valeurs gardées quelques secondes : si l'utilisateur colle sa position, on apprend ses chiffres.
     if (r.zones) derniereLecture = { t: Date.now(), images: Object.fromEntries(['lat', 'long', 'alt'].filter(k => r.zones[k]).map(k => [k, IsleOCR.extraireRect(ctx, r.zones[k])])) };
-    if (r.lat && r.lat.ok && r.long && r.long.ok) {
-      proposerPosition({ lat: r.lat.valeur, long: r.long.valeur, alt: r.alt && r.alt.ok ? r.alt.valeur : null, t: Date.now() });
+    if (lat != null && long != null) {
+      proposerPosition({ lat, long, alt: r.alt && r.alt.ok ? r.alt.valeur : null, t: Date.now() });
     }
+    if (!confirme) return;   // pas de TAB lisible : ni croissance ni statuts
     proposerCroissance(r.croissance);
     // Statuts et régime seulement si le Status Report est vraiment affiché (bloc « Asset Location » trouvé).
     if (!r.zones || !(r.zones.lat || r.zones.long)) return;
@@ -754,10 +777,10 @@
   function rendreCalques() {
     if (reglages.calques) { delete reglages.calques.reperes; Object.assign(carte.calques, reglages.calques); }
     Object.assign(carte.filtres, reglages.filtres);
-    const caseCalque = (k, nom) => {
+    const caseCalque = (k, nom, couleur) => {
       const cb = el('input', { type: 'checkbox', checked: !!carte.calques[k] });
       cb.onchange = () => { carte.calques[k] = cb.checked; memoriserCalques(); };
-      return el('label', {}, cb, ' ' + nom);
+      return el('label', {}, cb, ' ', ...(couleur ? [el('span', { textContent: '■', style: `color:${couleur}` }), ' '] : []), nom);
     };
     const groupe = (titre, cat, elements, aide) => {
       especesParCategorie[cat] = elements.map(e => e[0]);
@@ -805,9 +828,9 @@
         .map(e => [e.cle, e.nom, e.icone, e.zones ? `${e.points} + ${e.zones} zones` : String(e.points)]);
     };
     $('calques').replaceChildren(
-      caseCalque('migration', 'Migrations'), caseCalque('patrol', 'Patrouilles'), caseCalque('sanctuary', 'Sanctuaires'),
-      caseCalque('noms', 'Noms des zones'), caseCalque('water', 'Points d’eau'), caseCalque('routes', 'Routes'),
-      caseCalque('trace', 'Mon trajet'),
+      caseCalque('migration', 'Migrations', '#2ee66b'), caseCalque('patrol', 'Patrouilles', '#ffe83a'), caseCalque('sanctuary', 'Sanctuaires', '#ff9a1f'),
+      caseCalque('noms', 'Noms des zones'), caseCalque('water', 'Points d’eau'), caseCalque('routes', 'Routes'), caseCalque('nomsRoutes', 'Noms des routes (ponts…)'),
+      caseCalque('trace', 'Mon trajet'), caseCalque('tracesAmis', 'Trajets des amis'),
       groupe('Animaux', 'animals', parCle('animals'), 'Points : emplacements repérés. Zones pointillées : zones où le jeu fait réapparaître l’animal (max et délai en zoomant).'),
       groupe('Plantes', 'plants', parCle('plants')),
       groupe('Sel, gastrolithes, boue', 'earth', parCle('earth')));
@@ -831,7 +854,7 @@
     $('espece').onchange = () => choisirEspece($('espece').value);
 
     $('btnCapture').onclick = () => (flux ? arreter() : demarrer());
-    const recommencer = () => { vie = nouvelleVie(); sauver(); $('banniereVie').hidden = true; precedent = null; tamponCroissance.length = 0; majCarte(false); rendrePosition(); rendreCroissance(); };
+    const recommencer = () => { IsleRooms.nouvelleTrace(); vie = nouvelleVie(); sauver(); $('banniereVie').hidden = true; precedent = null; tamponCroissance.length = 0; majCarte(false); rendrePosition(); rendreCroissance(); };
     $('btnResetPrime').onclick = () => {
       for (const [id, e] of Object.entries(vie.conditions)) if (e.manuel) delete vie.conditions[id];
       sauver(); rendreConditions();

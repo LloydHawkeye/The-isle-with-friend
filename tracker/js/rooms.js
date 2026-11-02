@@ -1,5 +1,5 @@
-/* Rooms privées : partage de position entre amis (serveur : outils/serveur-rooms.py).
- * Le code de la room est le secret d'accès. Seules la position, le pseudo et la couleur sont envoyés. */
+/* Rooms privées : partage de position et de trajet entre amis (serveur : outils/serveur-rooms.py).
+ * Le code de la room est le secret d'accès. Seuls la position, le trajet récent, le pseudo et la couleur sont envoyés. */
 (function (global) {
   'use strict';
 
@@ -18,7 +18,10 @@
 
   // Profil (identité stable sur cet appareil) et room en cours.
   const profil = Object.assign({ id: hex(8), token: hex(16), nom: '', couleur: COULEURS[Math.floor(Math.random() * COULEURS.length)], code: null, partage: true }, lire());
-  const membres = new Map();   // id -> { nom, couleur, lat, long, alt, manuel, recu }
+  const membres = new Map();   // id -> { nom, couleur, lat, long, alt, manuel, n, g, recu }
+  const traces = new Map();    // id -> { g, fin, pts: [[lat, long]…], enCours } : trajet des amis, téléchargé par morceaux
+  const MAX_TRACE_AMI = 1500;
+  let urlPublique = null;      // adresse du tunnel, donnée par le serveur : le lien d'invitation l'utilise même depuis localhost
   let ctx = null, controleur = null, connecte = false, boucle = 0, derniere = null, dernierEnvoi = 0;
 
   const normaliser = c => String(c || '').replace(/[\s-]/g, '').toUpperCase();
@@ -99,6 +102,7 @@
         version = d.version; echecs = 0; connecte = true;
         membres.clear();
         for (const m of d.membres) ajouter(m);
+        synchroniserTraces();
         // Retiré par le serveur (longue absence) : on se réinscrit avec la dernière position.
         if (!membres.has(profil.id)) {
           await api(`/${profil.code}/membre`, { ...identite(), nom: profil.nom, couleur: profil.couleur });
@@ -121,11 +125,42 @@
     connecte = false;
     if (controleur) { controleur.abort(); controleur = null; }
     membres.clear();
+    traces.clear();
   }
 
   function ajouter(m) {
     if (!m || typeof m.id !== 'string') return;
     membres.set(m.id, { ...m, recu: Date.now() - (m.age || 0) });
+  }
+
+  // ---------- Trajets des amis ----------
+  // Le serveur annonce pour chaque membre le nombre de points (n) et une génération (g, change quand le trajet est vidé) :
+  // on ne télécharge que les points qui manquent.
+  function synchroniserTraces() {
+    for (const id of [...traces.keys()]) if (!membres.has(id)) traces.delete(id);
+    for (const [id, m] of membres) if (id !== profil.id && typeof m.n === 'number') chargerTrace(id, m);
+  }
+
+  async function chargerTrace(id, m) {
+    let t = traces.get(id);
+    if (!t || t.g !== m.g) { t = { g: m.g, fin: 0, pts: [], enCours: false }; traces.set(id, t); }
+    if (t.fin === m.n || t.enCours) return;
+    t.enCours = true;
+    try {
+      const r = await fetch(`/api/rooms/${profil.code}/trace?membre=${id}&apres=${t.fin}`, { cache: 'no-store' });
+      if (r.ok) {
+        const d = await r.json();
+        if (d.g !== t.g || traces.get(id) !== t) traces.delete(id);   // trajet vidé entre-temps : on repart de zéro au prochain état
+        else {
+          t.pts = (d.debut > t.fin ? [] : t.pts).concat(d.points).slice(-MAX_TRACE_AMI);
+          t.fin = d.debut + d.points.length;
+          majCarte();
+          const dernier = membres.get(id);
+          if (d.points.length && dernier && dernier.g === t.g && t.fin < dernier.n) { t.enCours = false; return chargerTrace(id, dernier); }   // des points sont arrivés pendant le téléchargement
+        }
+      }
+    } catch (e) { /* réessayé au prochain état de la room */ }
+    t.enCours = false;
   }
 
   // ---------- Envoi de ma position ----------
@@ -137,6 +172,8 @@
     api(`/${profil.code}/pos`, { ...identite(), lat: p.lat, long: p.long, alt: p.alt == null ? null : p.alt, manuel: !!p.manuel, age: Math.max(0, maintenant - (p.t || maintenant)) });
   }
   function publier(p) { derniere = p; envoyer(p, false); }
+  // Nouvelle vie : mon trajet est vidé chez les amis aussi.
+  function nouvelleTrace() { if (profil.code && profil.partage) api(`/${profil.code}/pos`, { ...identite(), nouvelle_trace: true }); }
 
   // ---------- Affichage ----------
   const couleurSure = c => /^#[0-9a-fA-F]{6}$/.test(c) ? c : '#8fb3bf';
@@ -179,12 +216,13 @@
     const maintenant = Date.now();
     ctx.carte.amis = [...membres.entries()]
       .filter(([id, m]) => id !== profil.id && m.lat != null && maintenant - m.recu < OUBLI_MS)
-      .map(([, m]) => ({ nom: m.nom, couleur: couleurSure(m.couleur), point: pointDe(m), vieux: maintenant - m.recu > VIEUX_MS,
+      .map(([id, m]) => ({ nom: m.nom, couleur: couleurSure(m.couleur), point: pointDe(m), vieux: maintenant - m.recu > VIEUX_MS,
+        trace: traces.has(id) ? traces.get(id).pts.map(([la, lo]) => ctx.versNorm(la, lo)).concat([pointDe(m)]) : [],
         info: `${m.nom} · Lat ${fmt(m.lat)} · Long ${fmt(m.long)} · ${agePhrase(maintenant - m.recu)}` }));
     ctx.carte.sale = true;
   }
 
-  function lienInvitation() { return `${location.origin}${location.pathname}?room=${formater(profil.code)}`; }
+  function lienInvitation() { return `${urlPublique || location.origin}${location.pathname}?room=${formater(profil.code)}`; }
 
   async function copier(texte, bouton) {
     try { await navigator.clipboard.writeText(texte); bouton.textContent = 'Copié !'; }
@@ -195,6 +233,7 @@
   // ---------- Démarrage ----------
   function init(options) {
     ctx = options;
+    fetch('/api/config', { cache: 'no-store' }).then(r => r.json()).then(c => { urlPublique = c.urlPublique || null; }).catch(() => {});
     $('roomNom').value = profil.nom;
     $('roomCouleur').value = profil.couleur;
     $('btnRoomCreer').onclick = creer;
@@ -205,7 +244,7 @@
     $('roomPartage').onchange = () => {
       profil.partage = $('roomPartage').checked;
       sauver();
-      // Arrêter de partager : la dernière position connue disparaît aussi chez les autres.
+      // Arrêter de partager : la dernière position connue et le trajet disparaissent aussi chez les autres.
       if (!profil.partage && profil.code) api(`/${profil.code}/pos`, { ...identite(), efface: true });
       else if (derniere) envoyer(derniere, true);
       rendre();
@@ -229,5 +268,5 @@
     rendre();
   }
 
-  global.IsleRooms = { init, publier };
+  global.IsleRooms = { init, publier, nouvelleTrace };
 })(window);

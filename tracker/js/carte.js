@@ -3,13 +3,13 @@
 (function (global) {
   'use strict';
 
+  // Couleurs franches et bien distinctes (vert / jaune / orange) : lisibles sur la texture sombre de la carte.
   const STYLES = {
-    migration: { fond: 'rgba(80, 200, 120, 0.16)', trait: '#50c878' },
-    patrol: { fond: 'rgba(255, 170, 60, 0.13)', trait: '#ffaa3c' },
-    sanctuary: { fond: 'rgba(178, 107, 255, 0.24)', trait: '#b26bff' },
+    migration: { fond: 'rgba(46, 230, 107, 0.30)', trait: '#2ee66b', epaisseur: 2.5, nom: 15 },
+    patrol: { fond: 'rgba(255, 232, 58, 0.28)', trait: '#ffe83a', epaisseur: 2.5, nom: 12 },
+    sanctuary: { fond: 'rgba(255, 154, 31, 0.38)', trait: '#ff9a1f', epaisseur: 3, nom: 13 },
   };
   const COULEURS_RESSOURCES = { animals: '#ff7070', plants: '#7be07b', earth: '#d2b48c', ia: '#ff6060' };
-  const VISITEE = '#ffd54a';
 
   // Espèces des zones de spawn IA ramenées à une clé commune (et à une icône).
   const ESPECE_IA = { chickens: 'chicken', turtles: 'turtle', 'gallimimus-highlands': 'galli', 'taco-plains': 'taco', 'taco-coastal': 'taco', 'taco-highlands': 'taco' };
@@ -33,13 +33,13 @@
       this.IH = image.naturalHeight;
       this.s = 0.1; this.ox = 0; this.oy = 0; this.dpr = 1;
       this.calques = { migration: true, patrol: true, sanctuary: true, noms: true, water: true, routes: true,
-        trace: true, animals: false, plants: false, earth: false };
+        trace: true, tracesAmis: true, nomsRoutes: false, animals: false, plants: false, earth: false };
       this.filtres = {};     // 'animals:boar' -> false pour masquer une espèce
       this.visitees = new Set();
       this.joueur = null;
       this.cap = null;
       this.trace = [];
-      this.amis = [];        // membres de la room : { nom, couleur, point, vieux, info }
+      this.amis = [];        // membres de la room : { nom, couleur, point, trace, vieux, info }
       this.onClic = null;
       // Infobulle au survol d'une icône : petit cadre fixé à la souris, masqué quand il n'y a rien dessous.
       this.bulle = document.createElement('div');
@@ -223,12 +223,12 @@
 
       for (const z of c.zones) {
         if (!k[z.kind]) continue;
-        const st = STYLES[z.kind], vue = this.visitees.has(z.id);
+        const st = STYLES[z.kind];
         this._chemin(z.points, true);
-        g.fillStyle = vue ? 'rgba(255, 213, 74, 0.28)' : st.fond;
+        g.fillStyle = st.fond;
         g.fill();
-        g.strokeStyle = vue ? VISITEE : st.trait;
-        g.lineWidth = (vue ? 3 : 1.5) * d;
+        g.strokeStyle = st.trait;
+        g.lineWidth = st.epaisseur * d;
         g.stroke();
       }
 
@@ -240,11 +240,17 @@
         g.setLineDash([]);
       }
 
+      // Noms des zones en blanc gras (migrations plus grosses) ; les petites zones ne s'affichent qu'en gros plan.
       if (k.noms && largeurAffichee > 1100) {
         for (const z of c.zones) {
           if (!k[z.kind]) continue;
-          this._texte(z.name, this.centres.get(z.id), this.visitees.has(z.id) ? VISITEE : STYLES[z.kind].trait, 11);
+          if (z.kind !== 'migration' && largeurAffichee < 2200) continue;
+          if (/^Swamp Spawner/.test(z.name) && largeurAffichee < 4000) continue;
+          this._texte(z.name, this.centres.get(z.id), '#ffffff', STYLES[z.kind].nom);
         }
+      }
+      if (k.routes && k.nomsRoutes && largeurAffichee > 2500) {
+        for (const r of c.routes) this._texte(r.name, r.points[Math.floor(r.points.length / 2)], '#f0d9a8', 11);
       }
       if (k.water) {
         for (const w of c.waterLabels) this._texte(w.name.replace(/<br>/gi, ' '), w.point, '#8fd3ff', 11);
@@ -273,6 +279,21 @@
         g.lineWidth = 2.5 * d;
         g.lineJoin = 'round';
         g.stroke();
+      }
+
+      // Trajets des amis (couleur de chaque ami), tracés comme le mien : sans coupure, même après un long saut (le TAB n'est lu que par moments).
+      if (k.tracesAmis) {
+        g.lineJoin = 'round';
+        for (const a of this.amis) {
+          if (a.trace.length < 2) continue;
+          g.beginPath();
+          a.trace.forEach((p, i) => { const [x, y] = this.versEcran(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
+          g.globalAlpha = a.vieux ? 0.35 : 0.8;
+          g.strokeStyle = a.couleur;
+          g.lineWidth = 2.5 * d;
+          g.stroke();
+          g.globalAlpha = 1;
+        }
       }
 
       // Marqueurs de joueurs : taille pleine en gros plan, réduite (jusqu'à 60 %) quand on dézoome.

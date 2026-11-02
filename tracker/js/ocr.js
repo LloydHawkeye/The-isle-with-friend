@@ -285,8 +285,9 @@
       pire = Math.max(pire, r.max);
       margeMin = Math.min(margeMin, r.marge);
     }
-    const ok = FORMAT_NOMBRE.test(texte) && pire < 0.06;
-    return { texte, ok, valeur: ok ? parseFloat(texte.replace(/,/g, '')) : NaN, pire, marge: margeMin };
+    const format = FORMAT_NOMBRE.test(texte), ok = format && pire < 0.06;
+    // plausible : format valide mais lecture moins nette (jusqu'à 0,10) ; l'appelant la confronte à la dernière position connue.
+    return { texte, ok, plausible: format && pire < 0.10, valeur: ok ? parseFloat(texte.replace(/,/g, '')) : NaN, pire, marge: margeMin };
   }
 
   // Apprentissage : l'utilisateur donne la valeur affichée, on mémorise la forme de chaque caractère.

@@ -13,34 +13,32 @@ Outil de fan, non officiel, sans lien avec les développeurs du jeu.
 
 ## Installation
 
-Prérequis : Windows, Python 3.9+ (rien d'autre à installer pour le serveur), un navigateur récent.
-
-1. Les données de carte (images, icônes, couches) sont déjà dans `tracker/donnees/`. Pour les régénérer depuis la source :
-   ```
-   powershell -ExecutionPolicy Bypass -File outils\telecharger-sources.ps1
-   powershell -ExecutionPolicy Bypass -File outils\generer-donnees.ps1
-   ```
-2. Lancer le serveur :
-   ```
-   python outils\serveur-rooms.py
-   ```
-   puis ouvrir http://localhost:8765/tracker/
-
-## Jouer avec des amis
-
-Un seul membre du groupe (l'hôte) lance le serveur. Pour qu'il soit joignable depuis Internet, il faut un tunnel HTTPS, par exemple [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/) :
+Prérequis : Windows, Python 3.9+ (rien d'autre à installer pour le serveur), un navigateur récent, et [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/) pour jouer avec des amis :
 
 ```
 winget install Cloudflare.cloudflared
 ```
 
-Ensuite, double-clic sur **`Lancer rooms.bat`** : il démarre le serveur et le tunnel, ouvre le tracker sur l'adresse publique et copie le lien à partager. **`Arreter rooms.bat`** coupe tout si besoin.
+Les données de carte (images, icônes, couches) sont déjà dans `tracker/donnees/`. Pour les régénérer depuis la source :
 
-Marche à suivre détaillée et notes de sécurité : [tracker/ROOMS.md](tracker/ROOMS.md).
+```
+powershell -ExecutionPolicy Bypass -File outils\telecharger-sources.ps1
+powershell -ExecutionPolicy Bypass -File outils\generer-donnees.ps1
+```
+
+## Utilisation
+
+Un seul membre du groupe (l'hôte) lance le serveur :
+
+1. Double-clic sur **`Lancer rooms.bat`**. Il démarre le tunnel Internet et le serveur, ouvre le tracker sur ton PC (`localhost`, où tes données de vie sont conservées d'une session à l'autre) et copie l'adresse publique à partager.
+2. Dans le tracker, choisir un pseudo et une couleur, **Créer une room**, **Copier le lien**, puis l'envoyer aux amis. Ils le rejoignent avec leur propre pseudo.
+3. Pour tout arrêter : **Entrée** dans la fenêtre noire. **`Arreter rooms.bat`** coupe tout si la fenêtre a été fermée par la croix.
+
+Chaque lancement donne une nouvelle adresse et une nouvelle room. Détails et notes de sécurité : [tracker/ROOMS.md](tracker/ROOMS.md).
 
 ## Confidentialité
 
-Seuls le pseudo, la couleur et les coordonnées sont envoyés, et uniquement aux personnes qui ont le code de la room. Les rooms sont gardées en mémoire par le serveur et disparaissent à son arrêt. La capture d'écran du jeu reste dans ton navigateur : elle n'est jamais envoyée.
+Seuls le pseudo, la couleur, les coordonnées et le trajet récent (1 500 points au plus) sont envoyés, et uniquement aux personnes qui ont le code de la room. Les rooms sont gardées en mémoire par le serveur et disparaissent à son arrêt. La capture d'écran du jeu reste dans ton navigateur : elle n'est jamais envoyée.
 
 ## Structure
 

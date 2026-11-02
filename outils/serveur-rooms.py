@@ -3,6 +3,7 @@
 
 Sert le dossier tracker/ et relaie les positions entre les membres d'une même room.
 Une room est identifiée par un code aléatoire (~40 bits) : qui a le code peut la rejoindre.
+Chaque membre partage sa position et son trajet récent (1 500 points au plus).
 Tout reste en mémoire : arrêter le serveur efface les rooms.
 
 Usage : python outils\\serveur-rooms.py [--port 8765] [--ouvert]
@@ -31,10 +32,13 @@ PURGE_ROOM = 12 * 3600    # secondes d'inactivité avant de supprimer une room
 LIMITE_CREATION = (20, 3600)   # 20 rooms par heure et par adresse
 LIMITE_ECHECS = (30, 60)       # 30 codes inconnus par minute et par adresse (anti-devinette)
 MAX_COORD = 650000
+MAX_TRACE = 1500          # points de trajet gardés par membre (un point tous les ~250 unités de déplacement)
+PAS_TRACE = 250
 
 TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
          '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml'}
 
+URL_PUBLIQUE = None   # adresse du tunnel (option --public-url), utilisée pour le lien d'invitation
 verrou = threading.RLock()
 rooms = {}     # code -> Room
 limites = {}   # (genre, adresse) -> [horodatages]
@@ -90,7 +94,14 @@ def public(id_, m):
     p = m['pos']
     return {'id': id_, 'nom': m['nom'], 'couleur': m['couleur'],
             'lat': p['lat'] if p else None, 'long': p['long'] if p else None, 'alt': p['alt'] if p else None,
-            'manuel': bool(p and p['manuel']), 'age': int((time.time() - m['t_pos']) * 1000) if p else None}
+            'manuel': bool(p and p['manuel']), 'age': int((time.time() - m['t_pos']) * 1000) if p else None,
+            'n': m['trace_debut'] + len(m['trace']), 'g': m['trace_gen']}   # taille et « génération » du trajet : les clients ne téléchargent que le nouveau
+
+
+def vider_trace(m):
+    m['trace_debut'] += len(m['trace'])
+    m['trace'] = []
+    m['trace_gen'] += 1
 
 
 def diffuser(room, *_):
@@ -182,9 +193,11 @@ class Gestionnaire(BaseHTTPRequestHandler):
 
     def do_GET(self):
         chemin = urlsplit(self.path)
-        m = re.fullmatch(r'/api/rooms/([^/]+)/etat', chemin.path)
+        m = re.fullmatch(r'/api/rooms/([^/]+)/(etat|trace)', chemin.path)
         if m:
-            return self.attendre_etat(m.group(1), parse_qs(chemin.query))
+            return (self.attendre_etat if m.group(2) == 'etat' else self.lire_trace)(m.group(1), parse_qs(chemin.query))
+        if chemin.path == '/api/config':
+            return self.repondre(200, {'urlPublique': URL_PUBLIQUE})
         if chemin.path.startswith('/api/'):
             return self.erreur(404, 'Inconnu.')
         self.statique(chemin.path)
@@ -249,7 +262,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
             if not m:
                 if len(room.membres) >= MAX_MEMBRES:
                     return self.erreur(409, 'Room pleine.')
-                m = room.membres[id_] = {'token': token, 'pos': None, 't_pos': 0, 'dernier': 0}
+                m = room.membres[id_] = {'token': token, 'pos': None, 't_pos': 0, 'dernier': 0, 'trace': [], 'trace_debut': 0, 'trace_gen': 0}
             m.update(nom=nom, couleur=couleur, vu=time.time())
             room.actif = time.time()
             diffuser(room, 'maj', public(id_, m))
@@ -257,11 +270,12 @@ class Gestionnaire(BaseHTTPRequestHandler):
 
     def action_pos(self, room, d):
         id_, token = valide_hex(d.get('id'), 8, 32), valide_hex(d.get('token'), 32, 64)
-        efface = d.get('efface') is True   # arrêt du partage : la position disparaît chez les autres
+        efface = d.get('efface') is True   # arrêt du partage : position et trajet disparaissent chez les autres
+        nouvelle_trace = d.get('nouvelle_trace') is True   # nouvelle vie : on repart d'un trajet vide
         lat, long_ = nombre(d.get('lat'), MAX_COORD), nombre(d.get('long'), MAX_COORD)
         alt = nombre(d.get('alt'), 1e7) if d.get('alt') is not None else None
         age = nombre(d.get('age'), 3600000) or 0
-        if not id_ or not token or (not efface and (lat is None or long_ is None)):
+        if not id_ or not token or (not efface and not nouvelle_trace and (lat is None or long_ is None)):
             return self.erreur(400, 'Position invalide.')
         with verrou:
             m = room.membres.get(id_)
@@ -269,8 +283,10 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 return self.erreur(403, 'Membre inconnu : rejoins la room.')
             maintenant = time.time()
             m['vu'] = room.actif = maintenant
-            if efface:
-                m['pos'] = None
+            if efface or nouvelle_trace:
+                if efface:
+                    m['pos'] = None
+                vider_trace(m)
                 diffuser(room, 'maj', public(id_, m))
                 return self.repondre(204)
             if maintenant - m['dernier'] < 0.25:   # trop rapproché : ignoré sans erreur
@@ -278,6 +294,12 @@ class Gestionnaire(BaseHTTPRequestHandler):
             m['dernier'] = maintenant
             m['pos'] = {'lat': lat, 'long': long_, 'alt': alt, 'manuel': bool(d.get('manuel'))}
             m['t_pos'] = maintenant - max(0, age) / 1000
+            t = m['trace']
+            if not t or math.hypot(lat - t[-1][0], long_ - t[-1][1]) > PAS_TRACE:
+                t.append([round(lat), round(long_)])
+                if len(t) > MAX_TRACE:
+                    del t[:100]
+                    m['trace_debut'] += 100
             diffuser(room, 'maj', public(id_, m))
         self.repondre(204)
 
@@ -290,6 +312,27 @@ class Gestionnaire(BaseHTTPRequestHandler):
             del room.membres[id_]
             diffuser(room, 'depart', {'id': id_})
         self.repondre(204)
+
+    def lire_trace(self, brut, requete):
+        """Points de trajet d'un membre à partir de l'indice `apres` (téléchargement incrémental)."""
+        code = normaliser_code(brut)
+        if not code:
+            return self.erreur(404, 'Room introuvable.')
+        room = self.trouver_room(code)
+        if room is False:
+            return
+        id_ = valide_hex((requete.get('membre') or [''])[0], 8, 32)
+        try:
+            apres = int((requete.get('apres') or ['0'])[0])
+        except ValueError:
+            apres = 0
+        with verrou:
+            m = room.membres.get(id_) if id_ else None
+            if not m:
+                return self.erreur(404, 'Membre inconnu.')
+            debut = min(max(apres, m['trace_debut']), m['trace_debut'] + len(m['trace']))
+            corps = {'debut': debut, 'points': m['trace'][debut - m['trace_debut']:], 'g': m['trace_gen']}
+        self.repondre(200, corps)
 
     def attendre_etat(self, brut, requete):
         """Longue interrogation : répond tout de suite si la room a changé depuis `depuis`,
@@ -320,7 +363,10 @@ def main():
     p = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument('--port', type=int, default=8765)
     p.add_argument('--ouvert', action='store_true', help='écouter sur toutes les interfaces (réseau local)')
+    p.add_argument('--public-url', help="adresse publique du tunnel : le lien d'invitation l'utilise, même si le tracker est ouvert en localhost")
     a = p.parse_args()
+    global URL_PUBLIQUE
+    URL_PUBLIQUE = a.public_url.rstrip('/') if a.public_url and re.fullmatch(r'https?://[A-Za-z0-9.:-]+/?', a.public_url) else None
     ThreadingHTTPServer.daemon_threads = True
     serveur = ThreadingHTTPServer(('0.0.0.0' if a.ouvert else '127.0.0.1', a.port), Gestionnaire)
     threading.Thread(target=nettoyer, daemon=True).start()

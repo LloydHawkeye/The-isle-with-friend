@@ -20,8 +20,8 @@ Le serveur n'écoute que sur ta machine. Pour qu'il soit joignable depuis Intern
 cloudflared tunnel --url http://localhost:8765
 ```
 
-Il affiche une adresse `https://….trycloudflare.com`. **Ouvre le tracker avec cette adresse** (…/tracker/) avant de créer la room :
-le lien copié reprend l'adresse de la page, donc il fonctionnera chez tes amis.
+Il affiche une adresse `https://….trycloudflare.com`. Avec `Lancer rooms.bat`, tout est automatique : tu ouvres le tracker en `localhost` (tes données de vie y sont conservées, contrairement à l'adresse du tunnel qui change à chaque lancement) et « Copier le lien » donne l'adresse publique grâce à l'option `--public-url`.
+À la main : `python outils\serveur-rooms.py --public-url https://….trycloudflare.com`.
 Sur un même réseau local, `--ouvert` suffit (adresse `http://<ip-du-pc>:8765/tracker/`).
 
 ## Côté amis
@@ -31,9 +31,10 @@ dès qu'une position est lue ou collée, elle est envoyée à la room.
 
 ## Ce qui est partagé, et la sécurité
 
-- Seulement : pseudo, couleur, latitude/longitude/altitude. Rien d'autre (ni capture, ni croissance, ni conditions Prime).
+- Seulement : pseudo, couleur, latitude/longitude/altitude et ton trajet récent (1 500 points au plus, un point tous les ~250 unités). Rien d'autre (ni capture, ni croissance, ni conditions Prime).
+- Les amis voient ton trajet à partir du moment où tu rejoins la room. « Nouvelle vie » le remet à zéro chez eux.
 - Le code (8 caractères, ~40 bits) est le seul accès : ne le publie pas. Les essais de codes inconnus sont limités.
 - Chaque appareil a un identifiant secret : personne ne peut se faire passer pour un autre membre.
-- « Partager ma position » décoché : ta position disparaît chez les autres.
+- « Partager ma position » décoché : ta position et ton trajet disparaissent chez les autres.
 - Tout est en mémoire : quand le serveur s'arrête, les rooms disparaissent. 16 membres maximum par room.
 - Sans HTTPS (réseau local en `http://`), les positions circulent en clair : utilise un tunnel HTTPS pour Internet.

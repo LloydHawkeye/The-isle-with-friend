@@ -1,5 +1,6 @@
-# Lance le serveur de rooms + le tunnel Cloudflare, ouvre le tracker sur l'adresse publique,
-# puis arrete tout quand on appuie sur Entree (ou Ctrl+C). -Test : s'arrete juste apres le demarrage.
+# Lance le tunnel Cloudflare puis le serveur de rooms, ouvre le tracker (en localhost : tes donnees y sont gardees)
+# et copie le lien public a envoyer aux amis. Tout s'arrete quand on appuie sur Entree (ou Ctrl+C).
+# -Test : s'arrete juste apres le demarrage.
 param([switch]$Test)
 $racine = (Resolve-Path "$PSScriptRoot\..").Path
 $port = 8765
@@ -11,15 +12,16 @@ if (-not $cloudflared) { Write-Host 'cloudflared est introuvable. Installe-le av
 if (-not (Get-Command python -ErrorAction SilentlyContinue)) { Write-Host 'Python est introuvable.'; return }
 
 # Nettoie d'anciens processus restes ouverts
-& "$PSScriptRoot\arreter-serveur.ps1" | Out-Null
+& "$PSScriptRoot\arreter-serveur.ps1" *> $null
 
 $journal = Join-Path $env:TEMP 'isleplus-tunnel.log'
 Remove-Item $journal -ErrorAction SilentlyContinue
-$serveur = Start-Process python -ArgumentList "`"$racine\outils\serveur-rooms.py`"", '--port', $port -WindowStyle Hidden -PassThru
 $tunnel = Start-Process $cloudflared -ArgumentList 'tunnel', '--url', "http://localhost:$port" -WindowStyle Hidden -PassThru -RedirectStandardError $journal
+$serveur = $null
 
 try {
-    Write-Host 'Demarrage du serveur et du tunnel...'
+    Write-Host 'Demarrage du tunnel...'
+    # Le tunnel donne son adresse publique : le serveur en a besoin pour fabriquer le lien d'invitation.
     $url = $null
     for ($i = 0; $i -lt 60 -and -not $url; $i++) {
         Start-Sleep 1
@@ -28,7 +30,13 @@ try {
     }
     if (-not $url) { Write-Host 'Le tunnel n''a pas donne d''adresse (internet ?).'; return }
 
-    # Le tunnel doit etre connecte a Cloudflare avant de tester l'adresse (sinon Windows memorise un echec DNS)
+    $serveur = Start-Process python -ArgumentList "`"$racine\outils\serveur-rooms.py`"", '--port', $port, '--public-url', $url -WindowStyle Hidden -PassThru
+    $local = "http://localhost:$port/tracker/"
+    for ($i = 0; $i -lt 20; $i++) {
+        try { Invoke-WebRequest $local -UseBasicParsing -TimeoutSec 2 | Out-Null; break } catch { Start-Sleep 1 }
+    }
+
+    # Le tunnel doit etre connecte a Cloudflare avant de tester l'adresse publique (sinon Windows memorise un echec DNS)
     for ($i = 0; $i -lt 30; $i++) {
         try { if (Select-String -Path $journal -Pattern 'Registered tunnel connection' -Quiet) { break } } catch { }
         Start-Sleep 1
@@ -41,15 +49,18 @@ try {
     Set-Clipboard $lien
     Write-Host ''
     Write-Host '=============================================================='
-    Write-Host ' Adresse a envoyer a tes amis (deja copiee dans le presse-papier) :'
+    Write-Host ' Le tracker s''ouvre sur ton PC (localhost) : tes donnees y sont gardees.'
+    Write-Host ' Cree la room, puis clique sur "Copier le lien" pour tes amis.'
+    Write-Host ''
+    Write-Host ' Adresse publique (deja copiee dans le presse-papier) :'
     Write-Host "   $lien"
-    Write-Host ' Ouvre-la toi aussi (ca s''ouvre tout seul), puis cree la room.'
     Write-Host '=============================================================='
-    if (-not $pret) { Write-Host 'Attention : l''adresse ne repond pas encore, attends un peu avant de l''ouvrir.' }
-    else { Start-Process $lien }
+    if (-not $pret) { Write-Host 'Attention : l''adresse publique ne repond pas encore, les amis devront attendre un peu.' }
+    Start-Process $local
     Write-Host ''
     if (-not $Test) { Read-Host 'Appuie sur Entree pour TOUT ARRETER' | Out-Null }
 } finally {
-    Stop-Process -Id $tunnel.Id, $serveur.Id -Force -ErrorAction SilentlyContinue
+    $ids = @($tunnel.Id) + $(if ($serveur) { $serveur.Id })
+    Stop-Process -Id $ids -Force -ErrorAction SilentlyContinue
     Write-Host 'Serveur et tunnel arretes.'
 }
