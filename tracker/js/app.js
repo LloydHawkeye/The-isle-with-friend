@@ -1,4 +1,4 @@
-/* Isle Plus : tracker compagnon pour The Isle Evrima (Gateway).
+/* Isle with your friends : tracker compagnon pour The Isle Evrima (Gateway).
  * Position, croissance, conditions Prime et statuts lus sur la fenêtre partagée par le joueur. */
 (function () {
   'use strict';
