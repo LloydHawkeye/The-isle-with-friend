@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Isle Plus Tracker</title>
+<style>
+  :root {
+    --fond: #071014; --panneau: #0d1b21; --bord: #1d3a44; --texte: #d6eef5; --doux: #7fa3ae;
+    --cyan: #5fe3ff; --vert: #7be07b; --rouge: #ff5c5c; --orange: #ffb347; --or: #ffd54a;
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  html, body { margin: 0; height: 100%; background: var(--fond); color: var(--texte); font: 14px/1.4 system-ui, "Segoe UI", sans-serif; }
+  body { display: grid; grid-template-columns: 360px 1fr; grid-template-rows: auto 1fr; height: 100vh; }
+  header { grid-column: 1 / 3; display: flex; align-items: center; gap: 12px; padding: 8px 14px; border-bottom: 1px solid var(--bord); background: var(--panneau); flex-wrap: wrap; }
+  header h1 { font-size: 16px; margin: 0 8px 0 0; color: var(--cyan); letter-spacing: .5px; }
+  button { background: #12313b; color: var(--texte); border: 1px solid #2b5a68; border-radius: 6px; padding: 6px 10px; font: inherit; cursor: pointer; }
+  button:hover { border-color: var(--cyan); }
+  #btnCapture { background: #0f4a5a; border-color: var(--cyan); font-weight: 600; }
+  .pastille { padding: 3px 9px; border-radius: 99px; background: #1a2b31; color: var(--doux); font-size: 12px; }
+  .pastille.ok { background: #123d2a; color: var(--vert); }
+  .pastille.attente { background: #3b3214; color: var(--or); }
+  #perf { color: var(--doux); font-size: 12px; margin-left: auto; }
+  aside { overflow-y: auto; border-right: 1px solid var(--bord); background: var(--panneau); padding: 10px 12px 40px; }
+  section { border: 1px solid var(--bord); border-radius: 8px; padding: 10px; margin-bottom: 10px; }
+  h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 1px; color: var(--cyan); margin: 0 0 8px; }
+  .grille { display: grid; grid-template-columns: auto 1fr; gap: 2px 10px; font-variant-numeric: tabular-nums; }
+  .grille span:nth-child(odd) { color: var(--doux); }
+  .petit { font-size: 12px; color: var(--doux); }
+  /* Place réservée : un message plus long ne fait plus descendre la liste sous le curseur. */
+  #primeResume, #regimeLu { min-height: 3.6em; }
+  .jauge { position: relative; height: 14px; background: #10262d; border: 1px solid var(--bord); border-radius: 4px; overflow: hidden; margin: 6px 0 2px; }
+  #croissanceBarre { height: 100%; background: var(--cyan); width: 0; transition: width .4s; }
+  #croissanceBarre.tard { background: var(--doux); }
+  .repere { position: absolute; top: 0; bottom: 0; width: 2px; background: var(--or); }
+  .repere.pic { background: var(--vert); }
+  .legende { position: relative; height: 14px; font-size: 11px; color: var(--doux); }
+  .legende span { position: absolute; transform: translateX(-50%); }
+  #primeCompteur { font-size: 26px; font-weight: 700; }
+  #primeCompteur.ok { color: var(--vert); }
+  #primeCompteur.echec { color: var(--rouge); }
+  ul { list-style: none; padding: 0; margin: 6px 0 0; }
+  .cond { display: grid; grid-template-columns: 20px 1fr auto; gap: 6px; padding: 3px 4px; border-radius: 4px; }
+  .cond .info { color: var(--doux); font-size: 12px; }
+  .cond.ok .ico { color: var(--vert); }
+  .cond.echec { background: rgba(255, 92, 92, .12); }
+  .cond.echec .ico, .cond.echec .nom { color: var(--rouge); }
+  .cond.tard .ico { color: var(--orange); }
+  .cond.attente .ico { color: var(--doux); }
+  .cond-titre { list-style: none; margin-top: 6px; color: var(--doux); font-size: 11px; text-transform: uppercase; letter-spacing: .04em; }
+  .cond.cliquable { cursor: pointer; }
+  .cond.cliquable:hover { background: #12313b; }
+  select, input[type=text] { background: #0a1519; color: var(--texte); border: 1px solid var(--bord); border-radius: 5px; padding: 5px; font: inherit; width: 100%; }
+  #calques label { display: block; padding: 1px 0; cursor: pointer; }
+  .inconnu { border: 1px dashed var(--orange); border-radius: 6px; padding: 6px; margin-top: 6px; }
+  .inconnu img { max-width: 100%; display: block; background: #000; margin-bottom: 6px; }
+  .inconnu .actions { display: flex; flex-wrap: wrap; gap: 4px; }
+  .inconnu button { font-size: 12px; padding: 3px 6px; }
+  main { position: relative; overflow: hidden; }
+  #carte { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
+  #outilsCarte { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; align-items: center; background: rgba(13, 27, 33, .85); padding: 6px 8px; border-radius: 8px; border: 1px solid var(--bord); }
+  #clic { position: absolute; bottom: 10px; left: 10px; background: rgba(13, 27, 33, .85); padding: 5px 9px; border-radius: 6px; font-size: 12px; border: 1px solid var(--bord); font-variant-numeric: tabular-nums; }
+  #clic:empty { display: none; }
+  #banniereVie { position: absolute; bottom: 50px; left: 50%; transform: translateX(-50%); background: #3b3214; border: 1px solid var(--or); padding: 10px 14px; border-radius: 8px; z-index: 5; }
+  #chargement { position: absolute; inset: 0; display: grid; place-items: center; background: var(--fond); color: var(--doux); z-index: 10; }
+  pre#debug { font-size: 11px; color: var(--doux); white-space: pre-wrap; margin: 6px 0 0; }
+  #diagImages canvas { display: block; max-width: 100%; margin-top: 4px; background: #000; border: 1px solid var(--bord); }
+  .saisie { display: flex; gap: 6px; margin-top: 8px; }
+  .saisie input { flex: 1; min-width: 0; }
+  #calques > label, #calques summary label { display: inline; }
+  #calques > label { display: block; padding: 1px 0; }
+  #calques details { margin-top: 4px; }
+  .filtres { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 8px; margin-top: 4px; }
+  .filtres label { display: flex; align-items: center; gap: 4px; cursor: pointer; font-size: 12px; }
+  .filtres img { width: 18px; height: 18px; }
+  .boutons { display: flex; gap: 4px; margin: 4px 0; }
+  .boutons button { font-size: 11px; padding: 1px 8px; }
+  .infobulle { position: fixed; display: none; pointer-events: none; z-index: 10; max-width: 320px; background: rgba(7, 16, 20, .95); color: var(--texte, #e8f1f4); border: 1px solid var(--bord); border-radius: 5px; padding: 4px 7px; font-size: 12px; }
+  details summary { cursor: pointer; color: var(--doux); }
+  input[type=color] { width: 40px; height: 30px; padding: 0; background: none; border: 1px solid var(--bord); border-radius: 5px; cursor: pointer; }
+  #roomMembres { margin: 8px 0; }
+  .membre { display: grid; grid-template-columns: 12px auto 1fr; gap: 6px; align-items: center; padding: 3px 4px; border-radius: 4px; }
+  .membre .info { color: var(--doux); font-size: 12px; text-align: right; font-variant-numeric: tabular-nums; }
+  .membre.cliquable { cursor: pointer; }
+  .membre.cliquable:hover { background: #12313b; }
+  .membre.vieux { opacity: .55; }
+  .pastille-couleur { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #fff; }
+  @media (max-width: 800px) {
+    body { grid-template-columns: 1fr; grid-template-rows: auto 55vh auto; }
+    header { grid-column: 1; }
+    main { grid-row: 2; }
+    aside { grid-row: 3; border-right: 0; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>Isle Plus · Gateway <span class="petit">V0.1.3</span></h1>
+  <button id="btnCapture">Partager la fenêtre du jeu</button>
+  <span id="etatCapture" class="pastille">Capture arrêtée</span>
+  <span id="etatTab" class="pastille">—</span>
+  <span id="perf"></span>
+</header>
+
+<aside>
+  <section>
+    <h2>Position</h2>
+    <div class="grille">
+      <span>Lat</span><span id="posLat">—</span>
+      <span>Long</span><span id="posLong">—</span>
+      <span>Alt</span><span id="posAlt">—</span>
+      <span>Lecture</span><span id="posAge">—</span>
+    </div>
+    <div class="petit" id="zoneActuelle">Ouvre le TAB (Status Report) environ 1 seconde pour mettre à jour.</div>
+    <div class="saisie">
+      <input type="text" id="saisieCoords" placeholder="Coller : -15,103.278, 90,013.869, 31,482.91">
+      <button id="btnPlacer">Placer</button>
+    </div>
+    <div class="petit">Astuce : clique sur ta position dans le TAB en jeu, puis Ctrl+V n'importe où sur cette page.</div>
+  </section>
+
+  <section id="blocRoom">
+    <h2>Room privée <span id="etatRoom" class="pastille" style="float:right">Hors room</span></h2>
+    <div id="roomHors">
+      <div class="saisie" style="margin-top:0">
+        <input type="text" id="roomNom" maxlength="24" placeholder="Ton pseudo" autocomplete="off">
+        <input type="color" id="roomCouleur" title="Ta couleur sur la carte">
+      </div>
+      <div class="saisie"><button id="btnRoomCreer">Créer une room</button></div>
+      <div class="saisie">
+        <input type="text" id="roomCode" maxlength="12" placeholder="Code (ABCD-EFGH)" autocomplete="off">
+        <button id="btnRoomRejoindre">Rejoindre</button>
+      </div>
+    </div>
+    <div id="roomDedans" hidden>
+      <div>Code : <strong id="roomCodeAffiche"></strong> <button id="btnRoomCopier">Copier le lien</button></div>
+      <label class="petit"><input type="checkbox" id="roomPartage" checked> Partager ma position</label>
+      <ul id="roomMembres"></ul>
+      <button id="btnRoomQuitter">Quitter la room</button>
+    </div>
+    <div class="petit" id="roomMessage"></div>
+    <div class="petit">Seuls les gens qui ont le code voient ta position. Serveur : outils\serveur-rooms.py.</div>
+  </section>
+
+  <section>
+    <h2>Croissance <span id="croissanceValeur" style="float:right;color:var(--texte)">—</span></h2>
+    <div class="jauge">
+      <div id="croissanceBarre"></div>
+      <div class="repere" style="left:75%"></div>
+      <div class="repere pic" id="reperePic" style="left:87%"></div>
+    </div>
+    <div class="legende"><span style="left:75%">75 %</span><span id="legendePic" style="left:87%">87 %</span></div>
+    <div class="petit">Jaune : verrou des conditions Prime. Vert : pic de puissance.</div>
+  </section>
+
+  <section>
+    <h2>Prime <span id="primeCompteur" style="float:right">0 / 5</span></h2>
+    <div class="petit" id="primeResume"></div>
+    <label class="petit">Espèce <select id="espece"></select></label>
+    <div class="petit" id="regimeLu">Régime : choisis ton espèce dans la liste.</div>
+    <ul id="conditions"></ul>
+    <button id="btnResetPrime" class="petit">Revenir à la détection automatique</button>
+    <details style="margin-top:6px">
+      <summary>Zones visitées</summary>
+      <div class="petit" id="zonesVisitees"></div>
+    </details>
+    <div style="margin-top:8px"><button id="btnVie">Nouvelle vie</button> <button id="btnExport">Exporter la vie</button></div>
+  </section>
+
+  <section>
+    <h2>Statuts</h2>
+    <ul id="statutsActuels" class="petit"></ul>
+    <details id="blocInconnus" hidden>
+      <summary class="petit" style="color:var(--orange)">Lignes non lues (facultatif)</summary>
+      <div class="petit">L'outil n'a pas réussi à lire ces lignes. Tu peux les identifier si tu veux, sinon ignore-les.</div>
+      <div id="inconnus"></div>
+    </details>
+    <details style="margin-top:6px"><summary>Statuts appris</summary><div class="petit" id="statutsAppris"></div></details>
+  </section>
+
+  <section>
+    <h2>Calques</h2>
+    <div id="calques"></div>
+  </section>
+
+  <section>
+    <h2>Réglages</h2>
+    <div class="petit">Carte, icônes et données : fichiers locaux (tracker/donnees). Aucune connexion à Internet n'est utilisée.</div>
+    <label class="petit">Pic de puissance (%) <input type="text" id="pic" style="width:60px"></label>
+    <details style="margin-top:6px">
+      <summary>Réapprendre les chiffres (autre résolution)</summary>
+      <div class="petit">Fenêtre partagée et TAB ouvert : clique sur ta position en jeu, colle-la ici et valide.</div>
+      <input type="text" id="calCoords" placeholder="-15,103.278, 90,013.869, 31,482.91">
+      <div style="margin-top:6px"><button id="btnRecal">Apprendre</button> <button id="btnReinit">Gabarits d'origine</button></div>
+    </details>
+    <details style="margin-top:6px" id="diag"><summary>Diagnostic de lecture</summary><pre id="debug">Partage la fenêtre et ouvre le TAB.</pre><div id="diagImages"></div></details>
+  </section>
+</aside>
+
+<main>
+  <canvas id="carte"></canvas>
+  <div id="outilsCarte">
+    <label class="petit"><input type="checkbox" id="suivre"> Suivre</label>
+    <button id="btnCentrer">Centrer</button>
+  </div>
+  <div id="clic"></div>
+  <div id="banniereVie" hidden>La croissance a baissé : nouvelle vie ? <button id="btnVieOui">Oui</button> <button id="btnVieNon">Non</button></div>
+  <div id="chargement">Chargement de la carte…</div>
+</main>
+
+<script src="donnees/gateway-couches.js"></script>
+<script src="reference/tab-1080p.js"></script>
+<script src="js/regimes.js"></script>
+<script src="js/ocr.js"></script>
+<script src="js/carte.js"></script>
+<script src="js/rooms.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>

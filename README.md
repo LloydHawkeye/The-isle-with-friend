@@ -1,0 +1,59 @@
+# The Isle with friend
+
+Carte interactive de **The Isle: Evrima** (carte Gateway) pour jouer avec des amis : chacun voit la position des autres en temps réel grâce à des **rooms privées**.
+
+Outil de fan, non officiel, sans lien avec les développeurs du jeu.
+
+## Fonctions
+
+- **Carte Gateway** : zones de migration, de patrouille et sanctuaires, points d'eau, routes, animaux, plantes, sel et gastrolithes, avec filtres.
+- **Rooms privées** : partage de position entre amis via un code de room. Pseudo et couleur au choix, pastille « Moi » bien visible, positions des amis mises à jour en direct.
+- **Position** : lue sur la fenêtre du jeu partagée (OCR du TAB / Status Report) ou collée depuis le jeu (Ctrl+V).
+- **Suivi de vie** : croissance, conditions Prime, zones visitées, statuts, trajet, export.
+
+## Installation
+
+Prérequis : Windows, Python 3.9+ (rien d'autre à installer pour le serveur), un navigateur récent.
+
+1. Les données de carte (images, icônes, couches) sont déjà dans `tracker/donnees/`. Pour les régénérer depuis la source :
+   ```
+   powershell -ExecutionPolicy Bypass -File outils\telecharger-sources.ps1
+   powershell -ExecutionPolicy Bypass -File outils\generer-donnees.ps1
+   ```
+2. Lancer le serveur :
+   ```
+   python outils\serveur-rooms.py
+   ```
+   puis ouvrir http://localhost:8765/tracker/
+
+## Jouer avec des amis
+
+Un seul membre du groupe (l'hôte) lance le serveur. Pour qu'il soit joignable depuis Internet, il faut un tunnel HTTPS, par exemple [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/) :
+
+```
+winget install Cloudflare.cloudflared
+```
+
+Ensuite, double-clic sur **`Lancer rooms.bat`** : il démarre le serveur et le tunnel, ouvre le tracker sur l'adresse publique et copie le lien à partager. **`Arreter rooms.bat`** coupe tout si besoin.
+
+Marche à suivre détaillée et notes de sécurité : [tracker/ROOMS.md](tracker/ROOMS.md).
+
+## Confidentialité
+
+Seuls le pseudo, la couleur et les coordonnées sont envoyés, et uniquement aux personnes qui ont le code de la room. Les rooms sont gardées en mémoire par le serveur et disparaissent à son arrêt. La capture d'écran du jeu reste dans ton navigateur : elle n'est jamais envoyée.
+
+## Structure
+
+| Dossier | Contenu |
+|---|---|
+| `tracker/` | Application web (HTML, JS), sans dépendance |
+| `outils/` | Serveur de rooms (Python), lanceurs et scripts de préparation des données |
+| `travail/` | Sources téléchargées, captures de référence et notes de calibration |
+| `Lancer rooms.bat`, `Arreter rooms.bat` | Démarrage et arrêt simplifiés |
+
+## Crédits et licences
+
+- Code de ce dépôt : [MIT](LICENSE).
+- Données de carte (texture, couches, icônes) : instantané du projet [klong-dev/IsleLiveMap](https://github.com/klong-dev/IsleLiveMap) (MIT), lui-même issu de myislemap.com. Dépôt à usage privé (sauvegarde) : ne pas le rendre public sans vérifier les droits sur ces fichiers.
+- Régimes des espèces : d'après evrimaquickguide.com.
+- *The Isle* et ses éléments (nom, visuels, interface) appartiennent à leurs ayants droit.

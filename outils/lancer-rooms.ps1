@@ -1,0 +1,55 @@
+# Lance le serveur de rooms + le tunnel Cloudflare, ouvre le tracker sur l'adresse publique,
+# puis arrete tout quand on appuie sur Entree (ou Ctrl+C). -Test : s'arrete juste apres le demarrage.
+param([switch]$Test)
+$racine = (Resolve-Path "$PSScriptRoot\..").Path
+$port = 8765
+
+$cloudflared = @("$env:ProgramFiles\cloudflared\cloudflared.exe", "${env:ProgramFiles(x86)}\cloudflared\cloudflared.exe") |
+    Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $cloudflared) { $c = Get-Command cloudflared -ErrorAction SilentlyContinue; if ($c) { $cloudflared = $c.Source } }
+if (-not $cloudflared) { Write-Host 'cloudflared est introuvable. Installe-le avec : winget install Cloudflare.cloudflared'; return }
+if (-not (Get-Command python -ErrorAction SilentlyContinue)) { Write-Host 'Python est introuvable.'; return }
+
+# Nettoie d'anciens processus restes ouverts
+& "$PSScriptRoot\arreter-serveur.ps1" | Out-Null
+
+$journal = Join-Path $env:TEMP 'isleplus-tunnel.log'
+Remove-Item $journal -ErrorAction SilentlyContinue
+$serveur = Start-Process python -ArgumentList "`"$racine\outils\serveur-rooms.py`"", '--port', $port -WindowStyle Hidden -PassThru
+$tunnel = Start-Process $cloudflared -ArgumentList 'tunnel', '--url', "http://localhost:$port" -WindowStyle Hidden -PassThru -RedirectStandardError $journal
+
+try {
+    Write-Host 'Demarrage du serveur et du tunnel...'
+    $url = $null
+    for ($i = 0; $i -lt 60 -and -not $url; $i++) {
+        Start-Sleep 1
+        try { $m = Select-String -Path $journal -Pattern 'https://[a-z0-9-]+\.trycloudflare\.com' | Select-Object -First 1 } catch { $m = $null }
+        if ($m) { $url = $m.Matches[0].Value }
+    }
+    if (-not $url) { Write-Host 'Le tunnel n''a pas donne d''adresse (internet ?).'; return }
+
+    # Le tunnel doit etre connecte a Cloudflare avant de tester l'adresse (sinon Windows memorise un echec DNS)
+    for ($i = 0; $i -lt 30; $i++) {
+        try { if (Select-String -Path $journal -Pattern 'Registered tunnel connection' -Quiet) { break } } catch { }
+        Start-Sleep 1
+    }
+    $lien = "$url/tracker/"
+    $pret = $false
+    for ($i = 0; $i -lt 40 -and -not $pret; $i++) {
+        try { $pret = (Invoke-WebRequest $lien -UseBasicParsing -TimeoutSec 5).StatusCode -eq 200 } catch { Start-Sleep 1 }
+    }
+    Set-Clipboard $lien
+    Write-Host ''
+    Write-Host '=============================================================='
+    Write-Host ' Adresse a envoyer a tes amis (deja copiee dans le presse-papier) :'
+    Write-Host "   $lien"
+    Write-Host ' Ouvre-la toi aussi (ca s''ouvre tout seul), puis cree la room.'
+    Write-Host '=============================================================='
+    if (-not $pret) { Write-Host 'Attention : l''adresse ne repond pas encore, attends un peu avant de l''ouvrir.' }
+    else { Start-Process $lien }
+    Write-Host ''
+    if (-not $Test) { Read-Host 'Appuie sur Entree pour TOUT ARRETER' | Out-Null }
+} finally {
+    Stop-Process -Id $tunnel.Id, $serveur.Id -Force -ErrorAction SilentlyContinue
+    Write-Host 'Serveur et tunnel arretes.'
+}

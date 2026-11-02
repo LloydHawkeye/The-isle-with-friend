@@ -1,0 +1,5 @@
+﻿global.utoc : version=8 drapeaux=Signe
+pakchunk0-WindowsClient.utoc : version=8 drapeaux=Compresse+Chiffre+Signe+Indexe
+pakchunk1-WindowsClient.utoc : version=8 drapeaux=Compresse+Chiffre+Signe+Indexe
+pakchunk2-WindowsClient.utoc : version=8 drapeaux=Compresse+Chiffre+Signe+Indexe
+pakchunk2optional-WindowsClient.utoc : version=8 drapeaux=Compresse+Chiffre+Signe+Indexe

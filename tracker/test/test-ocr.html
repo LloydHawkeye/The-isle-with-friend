@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Test OCR</title>
+<style>
+  body { background: #111; color: #ddd; font: 13px monospace; margin: 16px; }
+  canvas { max-width: 100%; border: 1px solid #333; }
+  pre { white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<h1>Banc de test du lecteur (captures de travail/captures)</h1>
+<pre id="sortie">Chargement…</pre>
+<canvas id="vue"></canvas>
+<script src="../js/ocr.js"></script>
+<script>
+  // Valeurs lues à l'œil sur les captures
+  const VERITE = { lat: '-103,556.25', long: '347,904.625', alt: '28,067.433' };
+  const sortie = document.getElementById('sortie');
+  const log = t => { sortie.textContent += '\n' + t; };
+
+  function charger(src) {
+    return new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = ko; i.src = src; });
+  }
+  // Dessine la capture dans une image plus grande, décalée (barre de titre, bordures) et éventuellement redimensionnée.
+  function contexte(img, { dx = 0, dy = 0, extraW = 0, extraH = 0, echelle = 1 } = {}) {
+    const w = Math.round(img.naturalWidth * echelle), h = Math.round(img.naturalHeight * echelle);
+    const c = document.createElement('canvas'); c.width = w + extraW; c.height = h + extraH;
+    const ctx = c.getContext('2d', { willReadFrequently: true });
+    ctx.fillStyle = '#2b2b2b'; ctx.fillRect(0, 0, c.width, c.height);
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(img, dx, dy, w, h);
+    return ctx;
+  }
+  function verifier(nom, ctx, gab) {
+    const r = IsleOCR.analyser(ctx, ctx.canvas.width, ctx.canvas.height, gab);
+    const justes = ['lat', 'long', 'alt'].filter(k => r[k] && r[k].texte === VERITE[k]).length;
+    log(`${nom} (${r.ms.toFixed(1)} ms) ancre=${r.ancre ? `s=${r.ancre.s.toFixed(3)} boite=${JSON.stringify(r.ancre.boite)}` : 'AUCUNE'} `
+      + ['lat', 'long', 'alt'].map(k => `${k}=${r[k] ? r[k].texte : '∅'}`).join(' ')
+      + ` croissance=${r.croissance == null ? '∅' : (r.croissance * 100).toFixed(1)}% statuts=${r.statuts ? r.statuts.length : 0} => ${justes}/3`);
+    return r;
+  }
+
+  (async () => {
+    sortie.textContent = '';
+    const imgs = [await charger('../../travail/captures/1.webp'), await charger('../../travail/captures/2.webp')];
+    const ref = contexte(imgs[0]);
+    const a = IsleOCR.localiser(ref, 1920, 1080);
+    log('ancre reference : ' + JSON.stringify(a));
+
+    const zr = IsleOCR.zonesValeurs(ref, a);
+    log('zones reference : ' + JSON.stringify(zr));
+    let gab = [];
+    for (const k of ['lat', 'long', 'alt']) {
+      const r = IsleOCR.apprendre(IsleOCR.extraireRect(ref, zr[k]), VERITE[k]);
+      log(`apprendre ${k} : ${r.ok ? 'ok' : 'ECHEC trouves=' + r.trouves + ' attendus=' + r.attendus}`);
+      if (r.ok) gab = gab.concat(r.gabarits);
+    }
+
+    const r1 = verifier('capture 1', ref, gab);
+    verifier.ref1 = r1.statuts;
+    const r2 = verifier('capture 2', contexte(imgs[1]), gab);
+    verifier('capture 2 fenetre (bordure 8 px + barre titre 31 px)', contexte(imgs[1], { dx: 8, dy: 31, extraW: 16, extraH: 39 }), gab);
+    verifier('capture 2 bandes noires 2560x1080 centree', contexte(imgs[1], { dx: 320, extraW: 640 }), gab);
+    // Colonne « Asset Location » décalée de 30 px vers la gauche (cas réel observé en jeu)
+    const dec = contexte(imgs[1]);
+    const bloc = dec.getImageData(1000, 105, 600, 110);
+    dec.fillStyle = '#121212'; dec.fillRect(960, 105, 640, 110); dec.putImageData(bloc, 970, 105);
+    verifier('capture 2 colonne decalee -30 px', dec, gab);
+    // Couleurs très saturées (type éclat dynamique RTX)
+    const sat = contexte(imgs[1]); sat.filter = 'saturate(1.8)'; sat.drawImage(imgs[1], 0, 0); sat.filter = 'none';
+    const rs = verifier('capture 2 saturee x1.8', sat, gab);
+    log(`statuts satures vs normaux (meme ligne) : distance max = ${Math.max(...rs.statuts.map((l, i) => IsleOCR.distanceLigne(l.f, verifier.ref1[i].f))).toFixed(4)}`);
+    // Scène claire derrière le TAB transparent (fond gris clair autour des chiffres, cas réel observé)
+    const clair = contexte(imgs[1]); clair.fillStyle = 'rgba(150, 160, 155, 0.45)'; clair.fillRect(0, 100, 1920, 980);
+    verifier('capture 2 fond clair (voile gris 45 %)', clair, gab);
+    const clairSat = contexte(imgs[1]); clairSat.filter = 'saturate(1.8)'; clairSat.drawImage(imgs[1], 0, 0); clairSat.filter = 'none';
+    clairSat.fillStyle = 'rgba(150, 160, 155, 0.45)'; clairSat.fillRect(0, 100, 1920, 980);
+    verifier('capture 2 fond clair + saturee', clairSat, gab);
+    // Curseur de souris dans la zone des statuts
+    const cur = contexte(imgs[1]); cur.fillStyle = '#fff'; cur.beginPath(); cur.moveTo(150, 430); cur.lineTo(150, 452); cur.lineTo(165, 445); cur.fill();
+    log('curseur : lignes de statut = ' + IsleOCR.analyser(cur, 1920, 1080, gab).statuts.length + ' (attendu 5)');
+
+    const [la, lb] = [r1.statuts, r2.statuts];
+    let memeMax = 0, diffMin = Infinity;
+    for (let i = 0; i < la.length; i++) for (let j = 0; j < lb.length; j++) {
+      const d = IsleOCR.distanceLigne(la[i].f, lb[j].f);
+      if (i === j) memeMax = Math.max(memeMax, d); else diffMin = Math.min(diffMin, d);
+    }
+    log(`statuts : meme statut max=${memeMax.toFixed(4)} ; differents min=${diffMin.toFixed(4)}`);
+
+    // Faux positif : une image sans TAB (capture assombrie, onglet masqué) ne doit pas être lue
+    const sans = contexte(imgs[1]); sans.fillStyle = '#101010'; sans.fillRect(0, 0, 1920, 100);
+    log('sans onglet visible : tab=' + IsleOCR.analyser(sans, 1920, 1080, gab).tab);
+
+    const vue = document.getElementById('vue'); vue.width = 1920; vue.height = 1080;
+    const v = vue.getContext('2d'); v.drawImage(imgs[1], 0, 0); v.strokeStyle = '#f0f'; v.lineWidth = 2;
+    for (const k of Object.keys(IsleOCR.ZONES)) { const r = IsleOCR.rect(k, a); v.strokeRect(r.x, r.y, r.w, r.h); }
+    v.strokeStyle = '#0f0'; v.strokeRect(a.boite.x, a.boite.y, a.boite.w, a.boite.h);
+    window.__resultat = sortie.textContent;
+  })().catch(e => { log('ERREUR ' + (e.stack || e)); window.__resultat = sortie.textContent; });
+</script>
+</body>
+</html>

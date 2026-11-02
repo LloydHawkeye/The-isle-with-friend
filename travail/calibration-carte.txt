@@ -1,0 +1,20 @@
+﻿Points d'ajustement : 279
+left = 0.45413669081215 + Long * 8.99280575581369E-07   (erreur max 0)
+top  = 0.543906810256823 + Lat  * 8.96057347886689E-07   (erreur max 0)
+
+Controle sur les labels d'eau (x=Lat, y=Long) :
+Cascades               ecart left=0,0000 top=0,0000
+Delta                  ecart left=0,0000 top=0,0000
+Delta River            ecart left=0,0000 top=0,0000
+Jungle Pond            ecart left=0,0000 top=0,0000
+Landslid Lake          ecart left=0,0000 top=0,0000
+Pit Pond               ecart left=0,0000 top=0,0000
+Pygmy's puddle         ecart left=0,0000 top=0,0000
+Rock Pond              ecart left=0,0000 top=0,0000
+Endorheic              ecart left=0,0000 top=0,0000
+South Pond             ecart left=0,0000 top=0,0000
+South Puddle           ecart left=0,0000 top=0,0000
+Verdant Pond           ecart left=0,0000 top=0,0000
+Volcano Cave           ecart left=0,0000 top=0,0000
+West Pond              ecart left=0,0000 top=0,0000
+Shade puddle           ecart left=0,0000 top=0,0000
