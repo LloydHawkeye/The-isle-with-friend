@@ -4,8 +4,7 @@
   'use strict';
 
   const COULEURS = ['#ff7ad9', '#ffd54a', '#7be07b', '#ff9a4d', '#b26bff', '#4da3ff', '#ff6b6b', '#3fe0c5'];
-  const VIEUX_MS = 20000;        // au-delà : membre affiché en pâle
-  const OUBLI_MS = 300000;       // au-delà : position plus affichée sur la carte
+  const VIEUX_MS = 60000;        // au-delà : membre affiché en pâle (il reste sur la carte, à sa dernière position connue)
   const INTERVALLE_ENVOI = 1000;
   const { $, el, stock, session } = IsleOutils;
   const hex = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
@@ -170,7 +169,7 @@
     api(`/${profil.code}/pos`, { ...identite(), lat: p.lat, long: p.long, alt: p.alt == null ? null : p.alt, manuel: !!p.manuel, age: Math.max(0, maintenant - (p.t || maintenant)) });
   }
   function publier(p) { derniere = p; envoyer(p, false); }
-  // Nouvelle vie : mon trajet est vidé chez les amis aussi.
+  // « Nettoyer map » : mon trajet est vidé chez les amis aussi.
   function nouvelleTrace() { if (profil.code && profil.partage) api(`/${profil.code}/pos`, { ...identite(), nouvelle_trace: true }); }
 
   // ---------- Affichage ----------
@@ -213,7 +212,7 @@
     if (!ctx) return;
     const maintenant = Date.now();
     ctx.carte.amis = [...membres.entries()]
-      .filter(([id, m]) => id !== profil.id && m.lat != null && maintenant - m.recu < OUBLI_MS)
+      .filter(([id, m]) => id !== profil.id && m.lat != null)
       .map(([id, m]) => ({ nom: m.nom, couleur: couleurSure(m.couleur), point: pointDe(m), vieux: maintenant - m.recu > VIEUX_MS,
         trace: traces.has(id) ? traces.get(id).pts.map(([la, lo]) => ctx.versNorm(la, lo)).concat([pointDe(m)]) : [],
         info: `${m.nom} · Lat ${fmt(m.lat)} · Long ${fmt(m.long)} · ${agePhrase(maintenant - m.recu)}` }));

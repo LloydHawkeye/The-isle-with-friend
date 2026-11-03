@@ -359,7 +359,7 @@
     $('btnCapture').onclick = () => (capture.actif ? capture.arreter() : capture.demarrer());
     const recommencer = () => { IsleRooms.nouvelleTrace(); vie = nouvelleVie(); sauver(); $('banniereVie').hidden = true; precedent = null; tamponCroissance.length = 0; majCarte(false); rendrePosition(); rendreCroissance(); };
     $('btnResetPrime').onclick = () => { IslePrime.annulerCorrections(vie); sauver(); rendreConditions(); };
-    $('btnVie').onclick = () => { if (confirm('Commencer une nouvelle vie ? Le trajet, les zones et les conditions seront remis à zéro.')) recommencer(); };
+    $('btnVie').onclick = () => { if (confirm('Nettoyer la map ? Ton trajet, les zones visitées et les conditions Prime seront remis à zéro.')) recommencer(); };
     $('btnVieOui').onclick = recommencer;
     $('btnVieNon').onclick = () => { $('banniereVie').hidden = true; baisseDepuis = 0; vie.croissance = null; };
     $('btnRecal').onclick = recalibrer;

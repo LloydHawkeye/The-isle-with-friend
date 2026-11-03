@@ -32,7 +32,7 @@ dès qu'une position est lue ou collée, elle est envoyée à la room.
 ## Ce qui est partagé, et la sécurité
 
 - Seulement : pseudo, couleur, latitude/longitude/altitude et ton trajet récent (1 500 points au plus, un point tous les ~250 unités). Rien d'autre (ni capture, ni croissance, ni conditions Prime).
-- Les amis voient ton trajet à partir du moment où tu rejoins la room. « Nouvelle vie » le remet à zéro chez eux.
+- Les amis voient ton trajet à partir du moment où tu rejoins la room. « Nettoyer map » le remet à zéro chez eux.
 - Le code (8 caractères, ~40 bits) est le seul accès : ne le publie pas. Les essais de codes inconnus sont limités.
 - Chaque appareil a un identifiant secret : personne ne peut se faire passer pour un autre membre.
 - « Partager ma position » décoché : ta position et ton trajet disparaissent chez les autres.
