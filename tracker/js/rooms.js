@@ -259,7 +259,7 @@
       // Reprise de la room précédente (si le serveur la connaît toujours).
       api(`/${profil.code}/membre`, { ...identite(), nom: profil.nom, couleur: profil.couleur }).then(r => {
         if (r.ok) connecter();
-        else { profil.code = null; sauver(); rendre(); if (r.statut === 404) message('La room précédente n’existe plus.', true); }
+        else { profil.code = null; sauver(); rendre(); }
       });
     }
     setInterval(rendre, 2000);   // vieillissement des positions
