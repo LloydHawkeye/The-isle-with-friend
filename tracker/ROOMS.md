@@ -1,7 +1,7 @@
 # Rooms privées
 
 Partage de position entre amis sur la carte. Le serveur est `outils\serveur-rooms.py` (Python 3, aucune installation).
-Il remplace `serveur-local.ps1` : il sert aussi le tracker.
+Il sert aussi le tracker (pas besoin d'un autre serveur).
 
 ## Côté hôte (une seule personne)
 

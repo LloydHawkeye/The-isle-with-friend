@@ -1,4 +1,4 @@
-# The Isle with friend
+# Isle with friends
 
 Carte interactive de **The Isle: Evrima** (carte Gateway) pour jouer avec des amis : chacun voit la position des autres en temps réel grâce à des **rooms privées**.
 

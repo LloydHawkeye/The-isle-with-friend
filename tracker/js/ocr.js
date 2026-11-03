@@ -383,17 +383,6 @@
     return res;
   }
 
-  // Ligne du profil (pour « Diet: ») et lignes de « Preferred Food », lues en texte.
-  function lireProfilEtAliments(ctx, a, gabarits) {
-    const ecart = Math.max(4, Math.round(5 * a.s)), marge = Math.max(2, Math.round(3 * a.s));
-    const rp = rect('profil', a);
-    const profil = lireTexte(ctx.getImageData(rp.x, rp.y, rp.w, rp.h), gabarits, ecart);
-    const ra = rect('aliments', a);
-    const aliments = bandesTexte(ctx.getImageData(ra.x, ra.y, ra.w, ra.h), Math.round(10 * a.s), Math.round(26 * a.s))
-      .map(([y0, y1]) => lireTexte(ctx.getImageData(ra.x, ra.y + y0 - marge, ra.w, y1 - y0 + 1 + 2 * marge), gabarits, ecart));
-    return { profil, aliments };
-  }
-
   // Croissance : proportion remplie de la barre « Growth ».
   function lireCroissance(img) {
     const { width: w, height: h, data: d } = img, vals = [];
@@ -480,5 +469,5 @@
   }
 
   global.IsleOCR = { REF, ZONES, rect, localiser, zonesValeurs, extraireRect, analyser, apprendre, lireNombre, lireCroissance,
-    lignesStatuts, distanceLigne, extraire, apprendreTexte, lireTexte, bandesTexte, lireProfilEtAliments };
+    lignesStatuts, distanceLigne, extraire, apprendreTexte, lireTexte, bandesTexte };
 })(window);

@@ -28,9 +28,6 @@
     'Brazilnuts': P(null), 'Sanctuary Mushroom': P(null),
   };
 
-  // Abréviations ou fautes vues dans le guide -> nom du jeu
-  const ALIAS = { 'Herrera': 'Herrerasaurus', 'Diablo': 'Diabloceratops', 'Pachy': 'Pachycephalosaurus', 'Teno': 'Tenontosaurus',
-    'Kentro': 'Kentrosaurus', 'Hypsi': 'Hypsilophodon', 'Compy': 'Compsognathus', 'Maiasura': 'Maiasaura', 'Crabs': 'Crab', 'Clams': 'Clam' };
 
   const ESPECES = {
     // Herbivores
@@ -61,5 +58,5 @@
     Baryonyx: { regime: 'carnivore', aliments: ['Bullfrog', 'Chicken', 'Rabbit', 'Deinosuchus', 'Hypsilophodon', 'Crab', 'Schooling Fish', 'Clam', 'Beipiaosaurus', 'Elite Fish', 'Psittacosaurus', 'Seaturtle'] },
   };
 
-  global.IsleRegimes = { ALIMENTS, ALIAS, ESPECES, SOURCE: 'https://www.evrimaquickguide.com/playables/quick-facts-*' };
+  global.IsleRegimes = { ALIMENTS, ESPECES, SOURCE: 'https://www.evrimaquickguide.com/playables/quick-facts-*' };
 })(window);

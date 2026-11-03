@@ -7,17 +7,12 @@
   const VIEUX_MS = 20000;        // au-delà : membre affiché en pâle
   const OUBLI_MS = 300000;       // au-delà : position plus affichée sur la carte
   const INTERVALLE_ENVOI = 1000;
-  const CLE = 'isleplus.room';
-  const $ = id => document.getElementById(id);
-  const el = (tag, props, ...enfants) => { const e = Object.assign(document.createElement(tag), props || {}); e.append(...enfants); return e; };
+  const { $, el, stock } = IsleOutils;
   const hex = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
   const fmt = v => Math.round(v).toLocaleString('en-US');
 
-  function lire() { try { return JSON.parse(localStorage.getItem(CLE)); } catch (e) { return null; } }
-  function ecrire(v) { try { localStorage.setItem(CLE, JSON.stringify(v)); } catch (e) { /* stockage indisponible */ } }
-
   // Profil (identité stable sur cet appareil) et room en cours.
-  const profil = Object.assign({ id: hex(8), token: hex(16), nom: '', couleur: COULEURS[Math.floor(Math.random() * COULEURS.length)], code: null, partage: true }, lire());
+  const profil = Object.assign({ id: hex(8), token: hex(16), nom: '', couleur: COULEURS[Math.floor(Math.random() * COULEURS.length)], code: null, partage: true }, stock.lire('room', null));
   const membres = new Map();   // id -> { nom, couleur, lat, long, alt, manuel, n, g, recu }
   const traces = new Map();    // id -> { g, fin, pts: [[lat, long]…], enCours } : trajet des amis, téléchargé par morceaux
   const MAX_TRACE_AMI = 1500;
@@ -26,7 +21,7 @@
 
   const normaliser = c => String(c || '').replace(/[\s-]/g, '').toUpperCase();
   const formater = c => c.slice(0, 4) + '-' + c.slice(4);
-  const sauver = () => ecrire(profil);
+  const sauver = () => stock.ecrire('room', profil);
 
   function message(texte, erreur) {
     $('roomMessage').textContent = texte || '';

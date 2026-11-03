@@ -35,7 +35,6 @@
       this.calques = { migration: true, patrol: true, sanctuary: true, noms: true, water: true, routes: true,
         trace: true, tracesAmis: true, animals: false, plants: false, earth: false };
       this.filtres = {};     // 'animals:boar' -> false pour masquer une espèce
-      this.visitees = new Set();
       this.joueur = null;
       this.cap = null;
       this.trace = [];
