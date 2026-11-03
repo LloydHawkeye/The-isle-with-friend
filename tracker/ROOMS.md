@@ -17,7 +17,7 @@ Envoie le code (ou le bouton **Copier le lien**) à tes amis.
 Le serveur n'écoute que sur ta machine. Pour qu'il soit joignable depuis Internet, lance un tunnel dans un second terminal, par exemple :
 
 ```
-cloudflared tunnel --url http://localhost:8765
+cloudflared tunnel --url http://127.0.0.1:8765
 ```
 
 Il affiche une adresse `https://….trycloudflare.com`. Avec `Lancer rooms.bat`, tout est automatique : tu ouvres le tracker en `localhost` (ton pseudo et ta couleur y sont retenus, contrairement à l'adresse du tunnel qui change à chaque lancement) et « Copier le lien » donne l'adresse publique grâce à l'option `--public-url`.
