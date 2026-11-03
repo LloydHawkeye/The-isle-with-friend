@@ -3,7 +3,7 @@
  * Voir aussi : outils.js, zones.js, prime.js, statuts.js, capture.js, calques.js, carte.js, ocr.js, rooms.js. */
 (function () {
   'use strict';
-  const { $, el, fmt, pct, stock, alerte } = IsleOutils;
+  const { $, el, fmt, pct, stock, session, alerte } = IsleOutils;
   const { CONV, versNorm, depuisNorm, NOMS_TYPES } = IsleZones;
   const { LIMITE_PRIME } = IslePrime;
 
@@ -22,10 +22,13 @@
   const ESPECES = Object.keys(window.IsleRegimes.ESPECES).sort().concat('Autre');
   const VITESSE_MAX = 3500;   // unités du jeu par seconde (~126 km/h), au-delà une lecture est suspecte
 
-  // ---------- État (gardé dans le navigateur) ----------
-  const reglages = Object.assign({ espece: '', suivre: true, pic: 87, calques: null, filtres: {} }, stock.lire('reglages', {}));
+  // ---------- État ----------
+  // La vie et les réglages ne durent que le temps de l'onglet : on refait souvent des dinos, chaque lancement repart de zéro.
+  // (Les anciennes versions les gardaient d'une session à l'autre : on efface ces restes.)
+  stock.effacer('vie'); stock.effacer('reglages');
+  const reglages = Object.assign({ espece: '', suivre: true, pic: 87, calques: null, filtres: {} }, session.lire('reglages', {}));
   const nouvelleVie = () => ({ debut: Date.now(), espece: reglages.espece, zones: {}, conditions: {}, trace: [], croissance: null, derniere: null });
-  let vie = stock.lire('vie', null) || nouvelleVie();
+  let vie = session.lire('vie', null) || nouvelleVie();
   // Version du format des gabarits et des signatures de statut : si le lecteur change de méthode,
   // les anciens apprentissages ne sont plus comparables et sont refaits depuis la référence.
   const VERSION_LECTEUR = 4;
@@ -43,7 +46,7 @@
   let sauvegardeEnAttente = null;
   function sauver() {
     clearTimeout(sauvegardeEnAttente);
-    sauvegardeEnAttente = setTimeout(() => { stock.ecrire('vie', vie); stock.ecrire('reglages', reglages); }, 500);
+    sauvegardeEnAttente = setTimeout(() => { session.ecrire('vie', vie); session.ecrire('reglages', reglages); }, 500);
   }
 
   // Détection automatique d'une condition (statut lu dans le TAB) : sauvegardée si elle change quelque chose.

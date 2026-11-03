@@ -30,7 +30,7 @@ powershell -ExecutionPolicy Bypass -File outils\generer-donnees.ps1
 
 Un seul membre du groupe (l'hôte) lance le serveur :
 
-1. Double-clic sur **`Lancer rooms.bat`**. Il démarre le tunnel Internet et le serveur, ouvre le tracker sur ton PC (`localhost`, où tes données de vie sont conservées d'une session à l'autre) et copie l'adresse publique à partager.
+1. Double-clic sur **`Lancer rooms.bat`**. Il démarre le tunnel Internet et le serveur, ouvre le tracker sur ton PC (`localhost`) et copie l'adresse publique à partager. Chaque lancement est une nouvelle session : seuls ton pseudo et ta couleur sont retenus.
 2. Dans le tracker, choisir un pseudo et une couleur, **Créer une room**, **Copier le lien**, puis l'envoyer aux amis. Ils le rejoignent avec leur propre pseudo.
 3. Pour tout arrêter : **Entrée** dans la fenêtre noire. **`Arreter rooms.bat`** coupe tout si la fenêtre a été fermée par la croix.
 

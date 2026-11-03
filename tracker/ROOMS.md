@@ -20,7 +20,7 @@ Le serveur n'écoute que sur ta machine. Pour qu'il soit joignable depuis Intern
 cloudflared tunnel --url http://localhost:8765
 ```
 
-Il affiche une adresse `https://….trycloudflare.com`. Avec `Lancer rooms.bat`, tout est automatique : tu ouvres le tracker en `localhost` (tes données de vie y sont conservées, contrairement à l'adresse du tunnel qui change à chaque lancement) et « Copier le lien » donne l'adresse publique grâce à l'option `--public-url`.
+Il affiche une adresse `https://….trycloudflare.com`. Avec `Lancer rooms.bat`, tout est automatique : tu ouvres le tracker en `localhost` (ton pseudo et ta couleur y sont retenus, contrairement à l'adresse du tunnel qui change à chaque lancement) et « Copier le lien » donne l'adresse publique grâce à l'option `--public-url`.
 À la main : `python outils\serveur-rooms.py --public-url https://….trycloudflare.com`.
 Sur un même réseau local, `--ouvert` suffit (adresse `http://<ip-du-pc>:8765/tracker/`).
 

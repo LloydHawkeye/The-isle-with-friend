@@ -7,16 +7,20 @@
   const fmt = v => v == null || Number.isNaN(v) ? '—' : v.toLocaleString('en-US', { maximumFractionDigits: 3 });
   const pct = v => v == null ? '—' : (v * 100).toFixed(1) + ' %';
 
-  // Stockage local (navigateur). Le préfixe historique « isleplus. » est gardé : le changer ferait perdre les données existantes.
-  const stock = {
-    lire(k, d) { try { const v = localStorage.getItem('isleplus.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
-    ecrire(k, v) { try { localStorage.setItem('isleplus.' + k, JSON.stringify(v)); } catch (e) { /* stockage indisponible */ } },
-  };
+  // Stockage du navigateur, clés préfixées « isleplus. » (nom historique).
+  // stock : gardé d'une session à l'autre (pseudo, couleur, apprentissage du lecteur).
+  // session : seulement le temps de l'onglet ; survit à un rechargement, mais chaque lancement repart de zéro.
+  const magasin = espace => ({
+    lire(k, d) { try { const v = espace().getItem('isleplus.' + k); return v ? JSON.parse(v) : d; } catch (e) { return d; } },
+    ecrire(k, v) { try { espace().setItem('isleplus.' + k, JSON.stringify(v)); } catch (e) { /* stockage indisponible */ } },
+    effacer(k) { try { espace().removeItem('isleplus.' + k); } catch (e) { /* stockage indisponible */ } },
+  });
+  const stock = magasin(() => localStorage), session = magasin(() => sessionStorage);
 
   // Plus de popup : les messages sont journalisés dans la console (l'état Prime reste visible dans la liste).
   function alerte(texte, niveau) {
     (niveau === 'danger' || niveau === 'attention' ? console.warn : console.info)(texte);
   }
 
-  global.IsleOutils = { $, el, fmt, pct, stock, alerte };
+  global.IsleOutils = { $, el, fmt, pct, stock, session, alerte };
 })(window);

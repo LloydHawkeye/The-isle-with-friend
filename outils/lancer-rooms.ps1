@@ -1,4 +1,4 @@
-# Lance le tunnel Cloudflare puis le serveur de rooms, ouvre le tracker (en localhost : tes donnees y sont gardees)
+# Lance le tunnel Cloudflare puis le serveur de rooms, ouvre le tracker (en localhost : pseudo et couleur y sont retenus)
 # et copie le lien public a envoyer aux amis. Tout s'arrete quand on appuie sur Entree (ou Ctrl+C).
 # -Test : s'arrete juste apres le demarrage.
 param([switch]$Test)
@@ -49,7 +49,7 @@ try {
     Set-Clipboard $lien
     Write-Host ''
     Write-Host '=============================================================='
-    Write-Host ' Le tracker s''ouvre sur ton PC (localhost) : tes donnees y sont gardees.'
+    Write-Host ' Le tracker s''ouvre sur ton PC (localhost) : nouvelle session, pseudo et couleur retenus.'
     Write-Host ' Cree la room, puis clique sur "Copier le lien" pour tes amis.'
     Write-Host ''
     Write-Host ' Adresse publique (deja copiee dans le presse-papier) :'

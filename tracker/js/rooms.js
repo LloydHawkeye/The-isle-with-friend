@@ -7,12 +7,15 @@
   const VIEUX_MS = 20000;        // au-delà : membre affiché en pâle
   const OUBLI_MS = 300000;       // au-delà : position plus affichée sur la carte
   const INTERVALLE_ENVOI = 1000;
-  const { $, el, stock } = IsleOutils;
+  const { $, el, stock, session } = IsleOutils;
   const hex = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
   const fmt = v => Math.round(v).toLocaleString('en-US');
 
-  // Profil (identité stable sur cet appareil) et room en cours.
-  const profil = Object.assign({ id: hex(8), token: hex(16), nom: '', couleur: COULEURS[Math.floor(Math.random() * COULEURS.length)], code: null, partage: true }, stock.lire('room', null));
+  // Pseudo et couleur : gardés d'une session à l'autre. Identité et room en cours : le temps de l'onglet seulement
+  // (les rooms disparaissent quand le serveur s'arrête, inutile de s'en souvenir plus longtemps).
+  const garde = stock.lire('room', null) || {};
+  const profil = Object.assign({ id: hex(8), token: hex(16), nom: garde.nom || '', couleur: garde.couleur || COULEURS[Math.floor(Math.random() * COULEURS.length)],
+    code: null, partage: true }, session.lire('room', null));
   const membres = new Map();   // id -> { nom, couleur, lat, long, alt, manuel, n, g, recu }
   const traces = new Map();    // id -> { g, fin, pts: [[lat, long]…], enCours } : trajet des amis, téléchargé par morceaux
   const MAX_TRACE_AMI = 1500;
@@ -21,7 +24,7 @@
 
   const normaliser = c => String(c || '').replace(/[\s-]/g, '').toUpperCase();
   const formater = c => c.slice(0, 4) + '-' + c.slice(4);
-  const sauver = () => stock.ecrire('room', profil);
+  const sauver = () => { stock.ecrire('room', { nom: profil.nom, couleur: profil.couleur }); session.ecrire('room', profil); };
 
   function message(texte, erreur) {
     $('roomMessage').textContent = texte || '';
