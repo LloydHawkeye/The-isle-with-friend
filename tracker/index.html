@@ -60,6 +60,8 @@
   main { position: relative; overflow: hidden; }
   #carte { display: block; width: 100%; height: 100%; cursor: grab; touch-action: none; }
   #outilsCarte { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; align-items: center; background: rgba(13, 27, 33, .85); padding: 6px 8px; border-radius: 8px; border: 1px solid var(--bord); }
+  #boussole { position: absolute; right: 12px; bottom: 12px; width: 110px; height: 110px; pointer-events: none; }
+  #boussole svg { width: 100%; height: 100%; display: block; }
   #clic { position: absolute; bottom: 10px; left: 10px; background: rgba(13, 27, 33, .85); padding: 5px 9px; border-radius: 6px; font-size: 12px; border: 1px solid var(--bord); font-variant-numeric: tabular-nums; }
   #clic:empty { display: none; }
   #banniereVie { position: absolute; bottom: 50px; left: 50%; transform: translateX(-50%); background: #3b3214; border: 1px solid var(--or); padding: 10px 14px; border-radius: 8px; z-index: 5; }
@@ -85,6 +87,16 @@
   .membre.cliquable { cursor: pointer; }
   .membre.cliquable:hover { background: #12313b; }
   .membre.vieux { opacity: .55; }
+  .membre.suivi { background: #12313b; }
+  .membre.suivi .pastille-couleur { box-shadow: 0 0 0 2px var(--panneau), 0 0 0 4px var(--cyan); }
+  /* Blocs pliables : un clic sur le titre replie le bloc (les infos du titre restent visibles). */
+  aside > section > h2 { cursor: pointer; user-select: none; display: flex; align-items: center; gap: 4px; min-height: 22px; }
+  aside > section > h2 > span { margin-left: auto; float: none !important; }
+  aside > section.replie #primeCompteur { font-size: 16px; }
+  aside > section > h2::before { content: '▾ '; color: var(--doux); }
+  aside > section.replie > h2::before { content: '▸ '; }
+  aside > section.replie > h2 { margin-bottom: 0; }
+  aside > section.replie > :not(h2) { display: none !important; }
   .pastille-couleur { width: 12px; height: 12px; border-radius: 50%; border: 1.5px solid #fff; }
   @media (max-width: 800px) {
     body { grid-template-columns: 1fr; grid-template-rows: auto 55vh auto; }
@@ -169,6 +181,11 @@
   </section>
 
   <section>
+    <h2>Calques</h2>
+    <div id="calques"></div>
+  </section>
+
+  <section>
     <h2>Statuts</h2>
     <ul id="statutsActuels" class="petit"></ul>
     <details id="blocInconnus" hidden>
@@ -180,14 +197,10 @@
   </section>
 
   <section>
-    <h2>Calques</h2>
-    <div id="calques"></div>
-  </section>
-
-  <section>
     <h2>Réglages</h2>
     <div class="petit">Carte, icônes et données : fichiers locaux (tracker/donnees). Aucune connexion à Internet n'est utilisée.</div>
     <label class="petit">Pic de puissance (%) <input type="text" id="pic" style="width:60px"></label>
+    <label class="petit" style="display:block;margin-top:6px">Boussole <select id="choixBoussole" style="width:auto"><option value="troodon">Troodon</option><option value="raptor">Raptor</option><option value="theisle">The Isle</option><option value="trex">T-Rex</option><option value="mikasa">Mikasa</option><option value="aucune">Aucune</option></select></label>
     <details style="margin-top:6px">
       <summary>Réapprendre les chiffres (autre résolution)</summary>
       <div class="petit">Fenêtre partagée et TAB ouvert : clique sur ta position en jeu, colle-la ici et valide.</div>
@@ -200,6 +213,7 @@
 
 <main>
   <canvas id="carte"></canvas>
+  <div id="boussole" aria-hidden="true"></div>
   <div id="outilsCarte">
     <label class="petit"><input type="checkbox" id="suivre"> Suivre</label>
     <button id="btnCentrer">Centrer</button>
@@ -221,6 +235,7 @@
 <script src="js/carte.js"></script>
 <script src="js/calques.js"></script>
 <script src="js/rooms.js"></script>
+<script src="js/boussole.js"></script>
 <script src="js/app.js"></script>
 </body>
 </html>

@@ -4,7 +4,7 @@
   'use strict';
 
   const COULEURS = ['#ff7ad9', '#ffd54a', '#7be07b', '#ff9a4d', '#b26bff', '#4da3ff', '#ff6b6b', '#3fe0c5'];
-  const VIEUX_MS = 60000;        // au-delà : membre affiché en pâle (il reste sur la carte, à sa dernière position connue)
+  const VIEUX_MS = 120000;       // au-delà : membre affiché en pâle (il reste sur la carte, à sa dernière position connue ; jamais pâle pendant qu'on le suit)
   const INTERVALLE_ENVOI = 1000;
   const { $, el, stock, session } = IsleOutils;
   const hex = n => Array.from(crypto.getRandomValues(new Uint8Array(n)), b => b.toString(16).padStart(2, '0')).join('');
@@ -19,6 +19,7 @@
   const traces = new Map();    // id -> { g, fin, pts: [[lat, long]…], enCours } : trajet des amis, téléchargé par morceaux
   const MAX_TRACE_AMI = 1500;
   let urlPublique = null;      // adresse du tunnel, donnée par le serveur : le lien d'invitation l'utilise même depuis localhost
+  let suivi = null, dernierCentre = '';   // ami suivi par la carte (id) et dernière position sur laquelle on a centré
   let ctx = null, controleur = null, connecte = false, boucle = 0, derniere = null, dernierEnvoi = 0;
 
   const normaliser = c => String(c || '').replace(/[\s-]/g, '').toUpperCase();
@@ -190,22 +191,33 @@
     const liste = [...membres.entries()].sort((a, b) => (a[0] === profil.id ? -1 : b[0] === profil.id ? 1 : a[1].nom.localeCompare(b[1].nom)));
     $('roomMembres').replaceChildren(...liste.map(([id, m]) => {
       const moi = id === profil.id, age = maintenant - m.recu, a = m.lat != null;
-      const ligne = el('li', { className: 'membre' + (a ? ' cliquable' : '') + (a && age > VIEUX_MS ? ' vieux' : '') },
+      const ligne = el('li', { className: 'membre' + (a ? ' cliquable' : '') + (a && age > VIEUX_MS && id !== suivi ? ' vieux' : '') + (id === suivi ? ' suivi' : ''),
+        title: !a ? '' : moi ? 'Cliquer pour suivre ma position' : id === suivi ? 'Cliquer pour arrêter de le suivre' : 'Cliquer pour suivre sur la carte' },
         el('span', { className: 'pastille-couleur' }),
-        el('span', { className: 'nom', textContent: m.nom + (moi ? ' (moi)' : '') }),
+        el('span', { className: 'nom', textContent: m.nom + (moi ? ' (moi)' : id === suivi ? ' (suivi)' : '') }),
         el('span', { className: 'info', textContent: a ? `${fmt(m.lat)}, ${fmt(m.long)} · ${agePhrase(age)}` : (moi && !profil.partage ? 'position masquée' : 'pas de position') }));
       ligne.firstChild.style.background = couleurSure(m.couleur);
-      if (a) ligne.onclick = () => centrerSur(m);
+      if (a) ligne.onclick = () => basculerSuivi(id);
       return ligne;
     }));
     majCarte();
   }
 
   function pointDe(m) { return ctx.versNorm(m.lat, m.long); }
-  function centrerSur(m) {
-    if (!ctx || m.lat == null) return;
-    if (ctx.carte.onDeplacementManuel) ctx.carte.onDeplacementManuel();   // coupe « Suivre »
-    ctx.carte.centrerSur(pointDe(m));
+  // Clic sur un membre : la carte suit cet ami (recentrée à chaque fois qu'il bouge), comme « Suivre » pour soi-même.
+  // Un 2e clic, un déplacement de la carte à la main ou « Suivre » (moi) arrêtent le suivi. Clic sur moi = « Suivre » (moi).
+  function basculerSuivi(id) {
+    if (!ctx) return;
+    if (id === profil.id) { arreterSuivi(); ctx.suivreMoi(true); return; }
+    if (suivi === id) { arreterSuivi(); return; }
+    suivi = id; dernierCentre = '';
+    ctx.suivreMoi(false);
+    rendre();
+  }
+  function arreterSuivi() {
+    if (!suivi) return;
+    suivi = null;
+    rendre();
   }
 
   function majCarte() {
@@ -213,9 +225,14 @@
     const maintenant = Date.now();
     ctx.carte.amis = [...membres.entries()]
       .filter(([id, m]) => id !== profil.id && m.lat != null)
-      .map(([id, m]) => ({ nom: m.nom, couleur: couleurSure(m.couleur), point: pointDe(m), vieux: maintenant - m.recu > VIEUX_MS,
+      .map(([id, m]) => ({ nom: m.nom, couleur: couleurSure(m.couleur), point: pointDe(m), vieux: id !== suivi && maintenant - m.recu > VIEUX_MS,
         trace: traces.has(id) ? traces.get(id).pts.map(([la, lo]) => ctx.versNorm(la, lo)).concat([pointDe(m)]) : [],
         info: `${m.nom} · Lat ${fmt(m.lat)} · Long ${fmt(m.long)} · ${agePhrase(maintenant - m.recu)}` }));
+    if (suivi) {
+      const m = membres.get(suivi);
+      if (!m || m.lat == null) suivi = null;   // parti de la room ou position masquée
+      else if (`${m.lat},${m.long}` !== dernierCentre) { dernierCentre = `${m.lat},${m.long}`; ctx.carte.centrerSur(pointDe(m)); }
+    }
     ctx.carte.sale = true;
   }
 
@@ -265,5 +282,5 @@
     rendre();
   }
 
-  global.IsleRooms = { init, publier, nouvelleTrace };
+  global.IsleRooms = { init, publier, nouvelleTrace, arreterSuivi };
 })(window);

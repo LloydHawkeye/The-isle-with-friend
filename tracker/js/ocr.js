@@ -286,8 +286,14 @@
       margeMin = Math.min(margeMin, r.marge);
     }
     const format = FORMAT_NOMBRE.test(texte), ok = format && pire < 0.06;
-    // plausible : format valide mais lecture moins nette (jusqu'à 0,10) ; l'appelant la confronte à la dernière position connue.
-    return { texte, ok, plausible: format && pire < 0.10, valeur: ok ? parseFloat(texte.replace(/,/g, '')) : NaN, pire, marge: margeMin };
+    // Lecture réparée : un point parasite au milieu du nombre (poussière, « 1 » coupé en deux : « -277,6.15.474 ») est retiré,
+    // seul le dernier point (celui des décimales) est gardé. Le format strict (groupes de 3 chiffres) écarte les réparations douteuses.
+    const dernier = texte.lastIndexOf('.');
+    const repare = dernier < 0 ? texte : texte.slice(0, dernier).replace(/\./g, '') + texte.slice(dernier);
+    // plausible : format valide (après réparation) mais lecture moins nette (jusqu'à 0,10) ; l'appelant la confronte à la dernière position connue.
+    const plausible = FORMAT_NOMBRE.test(repare) && pire < 0.10;
+    return { texte, ok, plausible, valeurPlausible: plausible ? parseFloat(repare.replace(/,/g, '')) : NaN,
+      valeur: ok ? parseFloat(texte.replace(/,/g, '')) : NaN, pire, marge: margeMin };
   }
 
   // Apprentissage : l'utilisateur donne la valeur affichée, on mémorise la forme de chaque caractère.

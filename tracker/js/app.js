@@ -26,7 +26,7 @@
   // La vie et les réglages ne durent que le temps de l'onglet : on refait souvent des dinos, chaque lancement repart de zéro.
   // (Les anciennes versions les gardaient d'une session à l'autre : on efface ces restes.)
   stock.effacer('vie'); stock.effacer('reglages');
-  const reglages = Object.assign({ espece: '', suivre: true, pic: 87, calques: null, filtres: {} }, session.lire('reglages', {}));
+  const reglages = Object.assign({ espece: '', suivre: true, pic: 87, boussole: IsleBoussole.PAR_DEFAUT, calques: null, filtres: {} }, session.lire('reglages', {}));
   const nouvelleVie = () => ({ debut: Date.now(), espece: reglages.espece, zones: {}, conditions: {}, trace: [], croissance: null, derniere: null });
   let vie = session.lire('vie', null) || nouvelleVie();
   // Version du format des gabarits et des signatures de statut : si le lecteur change de méthode,
@@ -170,7 +170,7 @@
     if (l.ok) return l.valeur;
     const d = vie.derniere;
     if (!l.plausible || !d) return null;
-    const v = parseFloat(l.texte.replace(/,/g, '')), dt = Math.min(120, Math.max(1, (Date.now() - d.t) / 1000));
+    const v = l.valeurPlausible, dt = Math.min(120, Math.max(1, (Date.now() - d.t) / 1000));
     return Math.abs(v - d[champ]) <= VITESSE_MAX * dt + 500 ? v : null;
   }
 
@@ -225,7 +225,7 @@
     const a = r.ancre;
     $('debug').textContent = `image reçue : ${r.taille[0]}×${r.taille[1]}\n`
       + (a ? `onglet STATUS REPORT trouvé en ${a.boite.x},${a.boite.y} (échelle ${a.s.toFixed(3)})\n` : 'onglet STATUS REPORT introuvable (TAB fermé ou autre onglet ?)\n')
-      + ['lat', 'long', 'alt'].map(k => `${k} : ${r[k] ? r[k].texte : '∅'} ${r[k] && r[k].ok ? '✓' : '✗'}${r[k] ? ` (écart ${r[k].pire.toFixed(3)})` : ''}`).join('\n')
+      + ['lat', 'long', 'alt'].map(k => `${k} : ${r[k] ? r[k].texte : '∅'} ${r[k] && r[k].ok ? '✓' : r[k] && r[k].plausible ? '≈ (réparable si cohérent)' : '✗'}${r[k] ? ` (écart ${r[k].pire.toFixed(3)})` : ''}`).join('\n')
       + `\ncroissance brute : ${pct(r.croissance)} · lignes de statut : ${(r.statuts || []).length} · ${r.ms.toFixed(1)} ms`;
     const box = $('diagImages');
     box.replaceChildren();
@@ -349,6 +349,17 @@
     afficherRegime();
     $('espece').onchange = () => choisirEspece($('espece').value);
 
+    // Blocs du panneau pliables : un clic sur le titre replie ou déplie (gardé le temps de l'onglet).
+    const plies = new Set(session.lire('plies', []));
+    for (const bloc of document.querySelectorAll('aside > section')) {
+      const titre = bloc.querySelector('h2'), cle = titre.firstChild.textContent.trim();
+      bloc.classList.toggle('replie', plies.has(cle));
+      titre.addEventListener('click', () => {
+        if (bloc.classList.toggle('replie')) plies.add(cle); else plies.delete(cle);
+        session.ecrire('plies', [...plies]);
+      });
+    }
+
     // Un seul écouteur sur la liste des conditions, lu au moment du clic : pas de référence à une ancienne ligne.
     $('conditions').addEventListener('click', e => {
       const li = e.target.closest('li[data-id]');
@@ -372,9 +383,16 @@
     };
     $('pic').value = reglages.pic;
     $('pic').onchange = () => { const v = Number($('pic').value); if (v > 75 && v < 100) { reglages.pic = v; sauver(); rendreCroissance(); } };
+    // Style disparu (anciennes versions) : retour au style par défaut.
+    if (reglages.boussole !== 'aucune' && !IsleBoussole.MODELES.includes(reglages.boussole)) reglages.boussole = IsleBoussole.PAR_DEFAUT;
+    $('choixBoussole').value = reglages.boussole;
+    IsleBoussole.afficher($('boussole'), reglages.boussole);
+    $('choixBoussole').onchange = () => { reglages.boussole = $('choixBoussole').value; sauver(); IsleBoussole.afficher($('boussole'), reglages.boussole); };
+    // « Suivre » (moi) et le suivi d'un ami (clic sur son pseudo dans la room) s'excluent.
+    const reglerSuivre = actif => { reglages.suivre = actif; $('suivre').checked = actif; sauver(); if (actif) majCarte(true); };
     $('suivre').checked = reglages.suivre;
-    $('suivre').onchange = () => { reglages.suivre = $('suivre').checked; sauver(); if (reglages.suivre) majCarte(true); };
-    $('btnCentrer').onclick = () => { if (carte.joueur) carte.centrerSur(carte.joueur); else carte.cadrer(); };
+    $('suivre').onchange = () => { reglerSuivre($('suivre').checked); if (reglages.suivre) IsleRooms.arreterSuivi(); };
+    $('btnCentrer').onclick = () => { IsleRooms.arreterSuivi(); if (carte.joueur) carte.centrerSur(carte.joueur); else carte.cadrer(); };
     $('btnPlacer').onclick = () => { const c = lireCoordonnees($('saisieCoords').value); if (c) { placerManuel(c, $('saisieCoords').value); $('saisieCoords').value = ''; } else alerte('Format attendu : -15,103.278, 90,013.869, 31,482.91', 'info'); };
     $('saisieCoords').onkeydown = e => { if (e.key === 'Enter') $('btnPlacer').click(); };
     // Ctrl+V n'importe où dans la page (hors champ de saisie) place directement la position copiée en jeu.
@@ -402,11 +420,11 @@
     const icones = new Map();
     await Promise.all([...cles].map(k => charger(`donnees/icones/${k}.png`).then(i => icones.set(k, i), () => {})));
     carte = new CarteGateway($('carte'), img, couches, icones);
-    carte.onDeplacementManuel = () => { if (reglages.suivre) { reglages.suivre = false; $('suivre').checked = false; sauver(); } };
+    carte.onDeplacementManuel = () => { if (reglages.suivre) reglerSuivre(false); IsleRooms.arreterSuivi(); };
     carte.onClic = panneauClic;
     calques = IsleCalques.creer({ carte, couches, reglages, sauver });
     calques.rendre();
-    IsleRooms.init({ carte, versNorm });
+    IsleRooms.init({ carte, versNorm, suivreMoi: reglerSuivre });
     majCarte(true);
     rendrePosition(); rendreCroissance(); statuts.rendreInconnus();
     setInterval(rendrePosition, 1000);
