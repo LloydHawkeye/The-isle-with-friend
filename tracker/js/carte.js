@@ -312,12 +312,16 @@
       const echelle = Math.max(0.6, Math.min(1, largeurAffichee / 3000));
       if (this.joueur) {
         const [x, y] = this.versEcran(this.joueur);
-        // Halo large (sous les amis) puis petit point central (par-dessus) : un ami au même endroit reste visible.
+        // Halo bien visible (sous les amis), anneau bordé de sombre, puis point central par-dessus.
+        const rh = Math.max(13, 18 * echelle);
         g.beginPath();
-        g.arc(x, y, 16 * echelle * d, 0, Math.PI * 2);
-        g.fillStyle = rgba(this.couleurMoi, 0.18);
+        g.arc(x, y, rh * d, 0, Math.PI * 2);
+        g.fillStyle = rgba(this.couleurMoi, 0.3);
         g.fill();
-        g.lineWidth = 2.5 * d;
+        g.lineWidth = 6 * d;
+        g.strokeStyle = 'rgba(7, 16, 20, 0.7)';
+        g.stroke();
+        g.lineWidth = 3.5 * d;
         g.strokeStyle = this.couleurMoi;
         g.stroke();
         if (this.cap != null) {
@@ -325,7 +329,7 @@
           g.translate(x, y);
           g.rotate(this.cap);
           g.beginPath();
-          g.moveTo(29 * echelle * d, 0); g.lineTo(17 * echelle * d, -7 * echelle * d); g.lineTo(17 * echelle * d, 7 * echelle * d);
+          g.moveTo((rh + 13) * d, 0); g.lineTo((rh + 2) * d, -7 * d); g.lineTo((rh + 2) * d, 7 * d);
           g.closePath();
           g.fillStyle = this.couleurMoi;
           g.fill();
@@ -350,13 +354,13 @@
       if (this.joueur) {
         const [x, y] = this.versEcran(this.joueur);
         g.beginPath();
-        g.arc(x, y, Math.max(3, 3.5 * echelle) * d, 0, Math.PI * 2);
+        g.arc(x, y, Math.max(5.5, 6.5 * echelle) * d, 0, Math.PI * 2);
         g.fillStyle = this.couleurMoi;
         g.fill();
-        g.lineWidth = 1.5 * d;
+        g.lineWidth = 2.5 * d;
         g.strokeStyle = '#ffffff';
         g.stroke();
-        this._texte('Moi', this.joueur, this.couleurMoi, 12, 30 * echelle);
+        this._texte('Moi', this.joueur, this.couleurMoi, 12, Math.max(13, 18 * echelle) + 12);
       }
     }
   }
