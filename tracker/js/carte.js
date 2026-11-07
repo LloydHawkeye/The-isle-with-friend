@@ -293,23 +293,27 @@
         }
       }
 
+      // Marqueurs de joueurs : taille pleine en gros plan, réduite (jusqu'à 60 %) quand on dézoome.
+      const echelle = Math.max(0.6, Math.min(1, largeurAffichee / 3000));
+
       // Mon trajet en tirets (ma couleur, bordure sombre), par-dessus ceux des amis : toujours visible et
       // reconnaissable quand on marche ensemble, même si un ami a une couleur proche.
+      // Rendu d'origine en gros plan ; dézoomé, trait coloré un peu plus épais et bordure plus fine pour rester lisible.
       if (k.trace && this.trace.length > 1) {
+        const t = (1 - echelle) / 0.4;   // 0 en gros plan (réglage d'origine) → 1 tout dézoomé
+        const ep = 2.5 + 0.5 * t;        // trait coloré : 2,5 px → 3 px
+        const bord = 2.5 - 1 * t;        // bordure sombre plus discrète dézoomé : 2,5 px → 1,5 px
         this._chemin(this.trace, false);
         g.lineJoin = 'round';
         g.strokeStyle = 'rgba(7, 16, 20, 0.8)';
-        g.lineWidth = 5 * d;
+        g.lineWidth = (ep + bord) * d;
         g.stroke();
         g.setLineDash([7 * d, 4 * d]);
         g.strokeStyle = rgba(this.couleurMoi, 0.9);
-        g.lineWidth = 2.5 * d;
+        g.lineWidth = ep * d;
         g.stroke();
         g.setLineDash([]);
       }
-
-      // Marqueurs de joueurs : taille pleine en gros plan, réduite (jusqu'à 60 %) quand on dézoome.
-      const echelle = Math.max(0.6, Math.min(1, largeurAffichee / 3000));
       if (this.joueur) {
         const [x, y] = this.versEcran(this.joueur);
         // Halo bien visible (sous les amis), anneau bordé de sombre, puis point central par-dessus.
