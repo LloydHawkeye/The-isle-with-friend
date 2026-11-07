@@ -16,6 +16,9 @@
   const especeIA = k => ESPECE_IA[k] || k;
   const ICONE_IA = { taco: 'mongoose' };
 
+  // Couleur « #rrggbb » avec une transparence.
+  const rgba = (c, a) => `rgba(${parseInt(c.slice(1, 3), 16)}, ${parseInt(c.slice(3, 5), 16)}, ${parseInt(c.slice(5, 7), 16)}, ${a})`;
+
   function centre(points) {
     let l = 0, t = 0;
     for (const p of points) { l += p.left; t += p.top; }
@@ -39,6 +42,7 @@
       this.cap = null;
       this.trace = [];
       this.amis = [];        // membres de la room : { nom, couleur, point, trace, vieux, info }
+      this.couleurMoi = '#5fe3ff';   // ma couleur de room : marqueur, halo, « Moi » et mon trajet
       this.onClic = null;
       // Infobulle au survol d'une icône : petit cadre fixé à la souris, masqué quand il n'y a rien dessous.
       this.bulle = document.createElement('div');
@@ -269,27 +273,39 @@
         if (largeurAffichee > 4500) this._texte(r.name, r.point, COULEURS_RESSOURCES[r.category], 10, tailleIcone * 0.8);
       }
 
-      if (k.trace && this.trace.length > 1) {
-        this._chemin(this.trace, false);
-        g.strokeStyle = 'rgba(95, 227, 255, 0.85)';
-        g.lineWidth = 2.5 * d;
-        g.lineJoin = 'round';
-        g.stroke();
-      }
 
-      // Trajets des amis (couleur de chaque ami), tracés comme le mien : sans coupure, même après un long saut (le TAB n'est lu que par moments).
+      // Trajets des amis (trait plein, couleur de chaque ami), sans coupure même après un long saut (le TAB n'est lu que par moments).
       if (k.tracesAmis) {
         g.lineJoin = 'round';
         for (const a of this.amis) {
           if (a.trace.length < 2) continue;
           g.beginPath();
           a.trace.forEach((p, i) => { const [x, y] = this.versEcran(p); if (i) g.lineTo(x, y); else g.moveTo(x, y); });
-          g.globalAlpha = a.vieux ? 0.35 : 0.8;
+          // Bordure sombre puis trait plein de la couleur de l'ami (mon trajet, lui, est en tirets).
+          g.globalAlpha = a.vieux ? 0.35 : 0.85;
+          g.strokeStyle = 'rgba(7, 16, 20, 0.8)';
+          g.lineWidth = 5 * d;
+          g.stroke();
           g.strokeStyle = a.couleur;
           g.lineWidth = 2.5 * d;
           g.stroke();
           g.globalAlpha = 1;
         }
+      }
+
+      // Mon trajet en tirets (ma couleur, bordure sombre), par-dessus ceux des amis : toujours visible et
+      // reconnaissable quand on marche ensemble, même si un ami a une couleur proche.
+      if (k.trace && this.trace.length > 1) {
+        this._chemin(this.trace, false);
+        g.lineJoin = 'round';
+        g.strokeStyle = 'rgba(7, 16, 20, 0.8)';
+        g.lineWidth = 5 * d;
+        g.stroke();
+        g.setLineDash([7 * d, 4 * d]);
+        g.strokeStyle = rgba(this.couleurMoi, 0.9);
+        g.lineWidth = 2.5 * d;
+        g.stroke();
+        g.setLineDash([]);
       }
 
       // Marqueurs de joueurs : taille pleine en gros plan, réduite (jusqu'à 60 %) quand on dézoome.
@@ -299,10 +315,10 @@
         // Halo large (sous les amis) puis petit point central (par-dessus) : un ami au même endroit reste visible.
         g.beginPath();
         g.arc(x, y, 16 * echelle * d, 0, Math.PI * 2);
-        g.fillStyle = 'rgba(95, 227, 255, 0.18)';
+        g.fillStyle = rgba(this.couleurMoi, 0.18);
         g.fill();
         g.lineWidth = 2.5 * d;
-        g.strokeStyle = '#5fe3ff';
+        g.strokeStyle = this.couleurMoi;
         g.stroke();
         if (this.cap != null) {
           g.save();
@@ -311,7 +327,7 @@
           g.beginPath();
           g.moveTo(29 * echelle * d, 0); g.lineTo(17 * echelle * d, -7 * echelle * d); g.lineTo(17 * echelle * d, 7 * echelle * d);
           g.closePath();
-          g.fillStyle = '#5fe3ff';
+          g.fillStyle = this.couleurMoi;
           g.fill();
           g.restore();
         }
@@ -335,12 +351,12 @@
         const [x, y] = this.versEcran(this.joueur);
         g.beginPath();
         g.arc(x, y, Math.max(3, 3.5 * echelle) * d, 0, Math.PI * 2);
-        g.fillStyle = '#5fe3ff';
+        g.fillStyle = this.couleurMoi;
         g.fill();
         g.lineWidth = 1.5 * d;
         g.strokeStyle = '#ffffff';
         g.stroke();
-        this._texte('Moi', this.joueur, '#5fe3ff', 12, 30 * echelle);
+        this._texte('Moi', this.joueur, this.couleurMoi, 12, 30 * echelle);
       }
     }
   }

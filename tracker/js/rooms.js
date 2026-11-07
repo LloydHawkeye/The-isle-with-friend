@@ -3,7 +3,12 @@
 (function (global) {
   'use strict';
 
-  const COULEURS = ['#ff7ad9', '#ffd54a', '#7be07b', '#ff9a4d', '#b26bff', '#4da3ff', '#ff6b6b', '#3fe0c5'];
+  const COULEURS = ['#ff7ad9', '#ffd54a', '#7be07b', '#ff9a4d', '#b26bff', '#ff6b6b', '#ffffff', '#c0ff3e'];
+  // Couleurs de remplacement : chez moi, un ami dont la couleur est trop proche de la mienne (ou d'un autre ami)
+  // est affiché dans l'une d'elles. Sa vraie couleur ne change pas (chez lui comme chez les autres).
+  const REMPLACEMENTS = COULEURS.concat(['#5fe3ff', '#4da3ff', '#3fe0c5', '#ff3d8b', '#ffb347', '#9bff9b']);
+  const ecart = (a, b) => Math.hypot(...[1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)));
+  const TROP_PROCHE = 60;   // seulement les couleurs presque identiques : les tirets distinguent déjà mon trajet
   const VIEUX_MS = 120000;       // au-delà : membre affiché en pâle (il reste sur la carte, à sa dernière position connue ; jamais pâle pendant qu'on le suit)
   const INTERVALLE_ENVOI = 1000;
   const { $, el, stock, session } = IsleOutils;
@@ -12,9 +17,16 @@
 
   // Pseudo et couleur : gardés d'une session à l'autre. Identité et room en cours : le temps de l'onglet seulement
   // (les rooms disparaissent quand le serveur s'arrête, inutile de s'en souvenir plus longtemps).
-  const garde = stock.lire('room', null) || {};
-  const profil = Object.assign({ id: hex(8), token: hex(16), nom: garde.nom || '', couleur: garde.couleur || COULEURS[Math.floor(Math.random() * COULEURS.length)],
-    code: null, partage: true }, session.lire('room', null));
+  // Identité (id + jeton), pseudo et couleur : gardés pour ce navigateur. Plusieurs onglets ou une reconnexion
+  // restent ainsi un seul membre (une identité par onglet créait des doublons dans la liste).
+  const garde = stock.lire('room', null) || {}, onglet = session.lire('room', null) || {};
+  const profil = {
+    id: garde.id && garde.token ? garde.id : hex(8), token: garde.id && garde.token ? garde.token : hex(16),
+    nom: garde.nom || '', couleur: garde.couleur || COULEURS[Math.floor(Math.random() * COULEURS.length)],
+    code: onglet.code || null, partage: onglet.partage !== false,
+  };
+  // Ancienne version : l'identité était propre à l'onglet. Elle est retirée de la room pour ne pas laisser de doublon.
+  const ancienneIdentite = onglet.id && onglet.token && onglet.id !== profil.id && onglet.code ? { id: onglet.id, token: onglet.token } : null;
   const membres = new Map();   // id -> { nom, couleur, lat, long, alt, manuel, n, g, recu }
   const traces = new Map();    // id -> { g, fin, pts: [[lat, long]…], enCours } : trajet des amis, téléchargé par morceaux
   const MAX_TRACE_AMI = 1500;
@@ -24,7 +36,10 @@
 
   const normaliser = c => String(c || '').replace(/[\s-]/g, '').toUpperCase();
   const formater = c => c.slice(0, 4) + '-' + c.slice(4);
-  const sauver = () => { stock.ecrire('room', { nom: profil.nom, couleur: profil.couleur }); session.ecrire('room', profil); };
+  const sauver = () => {
+    stock.ecrire('room', { id: profil.id, token: profil.token, nom: profil.nom, couleur: profil.couleur });
+    session.ecrire('room', { code: profil.code, partage: profil.partage });
+  };
 
   function message(texte, erreur) {
     $('roomMessage').textContent = texte || '';
@@ -177,6 +192,19 @@
   const couleurSure = c => /^#[0-9a-fA-F]{6}$/.test(c) ? c : '#8fb3bf';
   const agePhrase = ms => ms < 5000 ? 'à l’instant' : ms < 90000 ? `il y a ${Math.round(ms / 1000)} s` : `il y a ${Math.round(ms / 60000)} min`;
 
+  // Couleur affichée de chaque ami : la sienne, sauf si elle est trop proche de la mienne ou d'un ami déjà placé ;
+  // on prend alors la couleur de remplacement la plus éloignée de toutes celles déjà utilisées.
+  function couleursAffichees() {
+    const prises = [couleurSure(profil.couleur)], res = new Map();
+    for (const [id, m] of [...membres.entries()].filter(([id]) => id !== profil.id).sort((x, y) => (x[0] < y[0] ? -1 : 1))) {
+      let c = couleurSure(m.couleur);
+      const distance = x => Math.min(...prises.map(p => ecart(x, p)));
+      if (distance(c) < TROP_PROCHE) c = REMPLACEMENTS.reduce((best, x) => (distance(x) > distance(best) ? x : best), REMPLACEMENTS[0]);
+      prises.push(c); res.set(id, c);
+    }
+    return res;
+  }
+
   function rendre() {
     const dedans = !!profil.code;
     $('roomHors').hidden = dedans;
@@ -187,7 +215,7 @@
       $('roomCodeAffiche').textContent = formater(profil.code);
       $('roomPartage').checked = profil.partage;
     }
-    const maintenant = Date.now();
+    const maintenant = Date.now(), affichees = couleursAffichees();
     const liste = [...membres.entries()].sort((a, b) => (a[0] === profil.id ? -1 : b[0] === profil.id ? 1 : a[1].nom.localeCompare(b[1].nom)));
     $('roomMembres').replaceChildren(...liste.map(([id, m]) => {
       const moi = id === profil.id, age = maintenant - m.recu, a = m.lat != null;
@@ -196,7 +224,7 @@
         el('span', { className: 'pastille-couleur' }),
         el('span', { className: 'nom', textContent: m.nom + (moi ? ' (moi)' : id === suivi ? ' (suivi)' : '') }),
         el('span', { className: 'info', textContent: a ? `${fmt(m.lat)}, ${fmt(m.long)} · ${agePhrase(age)}` : (moi && !profil.partage ? 'position masquée' : 'pas de position') }));
-      ligne.firstChild.style.background = couleurSure(m.couleur);
+      ligne.firstChild.style.background = moi ? couleurSure(profil.couleur) : affichees.get(id);
       if (a) ligne.onclick = () => basculerSuivi(id);
       return ligne;
     }));
@@ -222,10 +250,11 @@
 
   function majCarte() {
     if (!ctx) return;
-    const maintenant = Date.now();
+    const maintenant = Date.now(), affichees = couleursAffichees();
+    ctx.carte.couleurMoi = couleurSure(profil.couleur);
     ctx.carte.amis = [...membres.entries()]
       .filter(([id, m]) => id !== profil.id && m.lat != null)
-      .map(([id, m]) => ({ nom: m.nom, couleur: couleurSure(m.couleur), point: pointDe(m), vieux: id !== suivi && maintenant - m.recu > VIEUX_MS,
+      .map(([id, m]) => ({ nom: m.nom, couleur: affichees.get(id), point: pointDe(m), vieux: id !== suivi && maintenant - m.recu > VIEUX_MS,
         trace: traces.has(id) ? traces.get(id).pts.map(([la, lo]) => ctx.versNorm(la, lo)).concat([pointDe(m)]) : [],
         info: `${m.nom} · Lat ${fmt(m.lat)} · Long ${fmt(m.long)} · ${agePhrase(maintenant - m.recu)}` }));
     if (suivi) {
@@ -250,6 +279,9 @@
     fetch('/api/config', { cache: 'no-store' }).then(r => r.json()).then(c => { urlPublique = c.urlPublique || null; }).catch(() => {});
     $('roomNom').value = profil.nom;
     $('roomCouleur').value = profil.couleur;
+    // Ma couleur sur la carte suit le choix, même avant d'entrer dans une room.
+    ctx.carte.couleurMoi = couleurSure(profil.couleur);
+    $('roomCouleur').addEventListener('input', () => { profil.couleur = $('roomCouleur').value; ctx.carte.couleurMoi = couleurSure(profil.couleur); ctx.carte.sale = true; });
     $('btnRoomCreer').onclick = creer;
     $('btnRoomRejoindre').onclick = () => entrer($('roomCode').value);
     $('roomCode').onkeydown = e => { if (e.key === 'Enter') $('btnRoomRejoindre').click(); };
@@ -271,6 +303,8 @@
       if (profil.code && normaliser(lien) !== profil.code) quitter();
       message(profil.nom ? 'Lien d’invitation reçu : clique sur « Rejoindre ».' : 'Lien d’invitation reçu : choisis un pseudo puis « Rejoindre ».');
     }
+    if (ancienneIdentite) api(`/${profil.code}/quitter`, ancienneIdentite);
+    sauver();
     if (profil.code && !(lien && normaliser(lien) !== profil.code)) {
       // Reprise de la room précédente (si le serveur la connaît toujours).
       api(`/${profil.code}/membre`, { ...identite(), nom: profil.nom, couleur: profil.couleur }).then(r => {
