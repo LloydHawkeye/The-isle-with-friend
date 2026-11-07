@@ -70,33 +70,12 @@
     return Math.hypot(b.lat - a.lat, b.long - a.long) <= VITESSE_MAX * dt + 100;
   }
 
-  // Filtre anti-sauts. Pendant que le TAB est ouvert l'image change à peine : un chiffre mal lu l'est souvent pareil
-  // plusieurs images de suite, et deux lectures successives « concordent » quand même. On compare donc aussi à la
-  // dernière position acceptée : un saut impossible à la vitesse du jeu, ou sur un seul axe (un vrai déplacement
-  // change presque toujours les deux coordonnées), n'est accepté que s'il se confirme dans la durée.
-  const SAUT_MIN = 30000;              // en dessous de 300 m, pas de soupçon « un seul axe »
-  const CONFIRMATION_SAUT = 3000;      // mort, réapparition : la nouvelle position doit être relue pendant 3 s
-  const CONFIRMATION_UN_AXE = 15000;   // saut sur un seul axe : presque toujours un chiffre mal lu
-  let saut = null;                     // { debut, dernier, unAxe } : saut en attente de confirmation
-  function suspect(d, p) {
-    const dl = Math.abs(p.lat - d.lat), dg = Math.abs(p.long - d.long), dist = Math.hypot(dl, dg);
-    const dt = Math.max(0.5, (p.t - d.t) / 1000);
-    const unAxe = dist > SAUT_MIN && Math.min(dl, dg) < 0.05 * Math.max(dl, dg);
-    return dist > VITESSE_MAX * dt + 1000 || unAxe ? { unAxe } : null;
-  }
-
   function proposerPosition(p) {
     if (Math.abs(p.lat) > 650000 || Math.abs(p.long) > 650000) return;
-    // Deux lectures successives cohérentes entre elles (une lecture isolée ne suffit pas)…
+    // Deux lectures successives cohérentes entre elles = position confirmée (une lecture isolée ne suffit pas).
     const ok = precedent && coherent(precedent, p);
     precedent = p;
-    if (!ok) return;
-    // … et pas de saut suspect depuis la dernière position acceptée, sauf s'il se confirme.
-    const s = vie.derniere && suspect(vie.derniere, p);
-    if (!s) { saut = null; accepterPosition(p); return; }
-    if (!saut || !coherent(saut.dernier, p)) { saut = { debut: p.t, dernier: p, unAxe: s.unAxe }; return; }
-    saut.dernier = p;
-    if (p.t - saut.debut >= (saut.unAxe ? CONFIRMATION_UN_AXE : CONFIRMATION_SAUT)) { saut = null; accepterPosition(p); }
+    if (ok) accepterPosition(p);
   }
 
   function accepterPosition(p) {
@@ -139,7 +118,7 @@
 
   let derniereLecture = null;
   function placerManuel(c, texte) {
-    precedent = null; saut = null;
+    precedent = null;
     accepterPosition({ lat: c.lat, long: c.long, alt: c.alt, t: Date.now(), manuel: true });
     // TAB vu il y a moins de 15 s : on apprend la forme exacte de tes chiffres à partir de ce que tu as collé.
     let appris = 0;
@@ -191,8 +170,7 @@
     if (l.ok) return l.valeur;
     const d = vie.derniere;
     if (!l.plausible || !d) return null;
-    // Fenêtre courte (10 s au plus) : une lecture réparée n'est crédible que tout près de la dernière position.
-    const v = l.valeurPlausible, dt = Math.min(10, Math.max(1, (Date.now() - d.t) / 1000));
+    const v = l.valeurPlausible, dt = Math.min(120, Math.max(1, (Date.now() - d.t) / 1000));
     return Math.abs(v - d[champ]) <= VITESSE_MAX * dt + 500 ? v : null;
   }
 
@@ -390,7 +368,7 @@
       sauver(); rendreConditions();
     });
     $('btnCapture').onclick = () => (capture.actif ? capture.arreter() : capture.demarrer());
-    const recommencer = () => { IsleRooms.nouvelleTrace(); vie = nouvelleVie(); sauver(); $('banniereVie').hidden = true; precedent = null; saut = null; tamponCroissance.length = 0; majCarte(false); rendrePosition(); rendreCroissance(); };
+    const recommencer = () => { IsleRooms.nouvelleTrace(); vie = nouvelleVie(); sauver(); $('banniereVie').hidden = true; precedent = null; tamponCroissance.length = 0; majCarte(false); rendrePosition(); rendreCroissance(); };
     $('btnResetPrime').onclick = () => { IslePrime.annulerCorrections(vie); sauver(); rendreConditions(); };
     $('btnVie').onclick = () => { if (confirm('Nettoyer la map ? Ton trajet, les zones visitées et les conditions Prime seront remis à zéro.')) recommencer(); };
     $('btnVieOui').onclick = recommencer;

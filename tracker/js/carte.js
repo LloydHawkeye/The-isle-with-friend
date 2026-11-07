@@ -313,15 +313,15 @@
       if (this.joueur) {
         const [x, y] = this.versEcran(this.joueur);
         // Halo bien visible (sous les amis), anneau bordé de sombre, puis point central par-dessus.
-        const rh = Math.max(13, 18 * echelle);
+        const rh = Math.max(10, 13 * echelle);
         g.beginPath();
         g.arc(x, y, rh * d, 0, Math.PI * 2);
         g.fillStyle = rgba(this.couleurMoi, 0.3);
         g.fill();
-        g.lineWidth = 6 * d;
+        g.lineWidth = 3.5 * d;
         g.strokeStyle = 'rgba(7, 16, 20, 0.7)';
         g.stroke();
-        g.lineWidth = 3.5 * d;
+        g.lineWidth = 2 * d;
         g.strokeStyle = this.couleurMoi;
         g.stroke();
         if (this.cap != null) {
@@ -360,7 +360,7 @@
         g.lineWidth = 2.5 * d;
         g.strokeStyle = '#ffffff';
         g.stroke();
-        this._texte('Moi', this.joueur, this.couleurMoi, 12, Math.max(13, 18 * echelle) + 12);
+        this._texte('Moi', this.joueur, this.couleurMoi, 12, Math.max(10, 13 * echelle) + 12);
       }
     }
   }

@@ -4,11 +4,6 @@
   'use strict';
 
   const COULEURS = ['#ff7ad9', '#ffd54a', '#7be07b', '#ff9a4d', '#b26bff', '#ff6b6b', '#ffffff', '#c0ff3e'];
-  // Couleurs de remplacement : chez moi, un ami dont la couleur est trop proche de la mienne (ou d'un autre ami)
-  // est affiché dans l'une d'elles. Sa vraie couleur ne change pas (chez lui comme chez les autres).
-  const REMPLACEMENTS = COULEURS.concat(['#5fe3ff', '#4da3ff', '#3fe0c5', '#ff3d8b', '#ffb347', '#9bff9b']);
-  const ecart = (a, b) => Math.hypot(...[1, 3, 5].map(i => parseInt(a.slice(i, i + 2), 16) - parseInt(b.slice(i, i + 2), 16)));
-  const TROP_PROCHE = 60;   // seulement les couleurs presque identiques : les tirets distinguent déjà mon trajet
   const VIEUX_MS = 120000;       // au-delà : membre affiché en pâle (il reste sur la carte, à sa dernière position connue ; jamais pâle pendant qu'on le suit)
   const INTERVALLE_ENVOI = 1000;
   const { $, el, stock, session } = IsleOutils;
@@ -192,19 +187,6 @@
   const couleurSure = c => /^#[0-9a-fA-F]{6}$/.test(c) ? c : '#8fb3bf';
   const agePhrase = ms => ms < 5000 ? 'à l’instant' : ms < 90000 ? `il y a ${Math.round(ms / 1000)} s` : `il y a ${Math.round(ms / 60000)} min`;
 
-  // Couleur affichée de chaque ami : la sienne, sauf si elle est trop proche de la mienne ou d'un ami déjà placé ;
-  // on prend alors la couleur de remplacement la plus éloignée de toutes celles déjà utilisées.
-  function couleursAffichees() {
-    const prises = [couleurSure(profil.couleur)], res = new Map();
-    for (const [id, m] of [...membres.entries()].filter(([id]) => id !== profil.id).sort((x, y) => (x[0] < y[0] ? -1 : 1))) {
-      let c = couleurSure(m.couleur);
-      const distance = x => Math.min(...prises.map(p => ecart(x, p)));
-      if (distance(c) < TROP_PROCHE) c = REMPLACEMENTS.reduce((best, x) => (distance(x) > distance(best) ? x : best), REMPLACEMENTS[0]);
-      prises.push(c); res.set(id, c);
-    }
-    return res;
-  }
-
   function rendre() {
     const dedans = !!profil.code;
     $('roomHors').hidden = dedans;
@@ -215,7 +197,7 @@
       $('roomCodeAffiche').textContent = formater(profil.code);
       $('roomPartage').checked = profil.partage;
     }
-    const maintenant = Date.now(), affichees = couleursAffichees();
+    const maintenant = Date.now();
     const liste = [...membres.entries()].sort((a, b) => (a[0] === profil.id ? -1 : b[0] === profil.id ? 1 : a[1].nom.localeCompare(b[1].nom)));
     $('roomMembres').replaceChildren(...liste.map(([id, m]) => {
       const moi = id === profil.id, age = maintenant - m.recu, a = m.lat != null;
@@ -224,7 +206,7 @@
         el('span', { className: 'pastille-couleur' }),
         el('span', { className: 'nom', textContent: m.nom + (moi ? ' (moi)' : id === suivi ? ' (suivi)' : '') }),
         el('span', { className: 'info', textContent: a ? `${fmt(m.lat)}, ${fmt(m.long)} · ${agePhrase(age)}` : (moi && !profil.partage ? 'position masquée' : 'pas de position') }));
-      ligne.firstChild.style.background = moi ? couleurSure(profil.couleur) : affichees.get(id);
+      ligne.firstChild.style.background = couleurSure(m.couleur);
       if (a) ligne.onclick = () => basculerSuivi(id);
       return ligne;
     }));
@@ -250,11 +232,11 @@
 
   function majCarte() {
     if (!ctx) return;
-    const maintenant = Date.now(), affichees = couleursAffichees();
+    const maintenant = Date.now();
     ctx.carte.couleurMoi = couleurSure(profil.couleur);
     ctx.carte.amis = [...membres.entries()]
       .filter(([id, m]) => id !== profil.id && m.lat != null)
-      .map(([id, m]) => ({ nom: m.nom, couleur: affichees.get(id), point: pointDe(m), vieux: id !== suivi && maintenant - m.recu > VIEUX_MS,
+      .map(([id, m]) => ({ nom: m.nom, couleur: couleurSure(m.couleur), point: pointDe(m), vieux: id !== suivi && maintenant - m.recu > VIEUX_MS,
         trace: traces.has(id) ? traces.get(id).pts.map(([la, lo]) => ctx.versNorm(la, lo)).concat([pointDe(m)]) : [],
         info: `${m.nom} · Lat ${fmt(m.lat)} · Long ${fmt(m.long)} · ${agePhrase(maintenant - m.recu)}` }));
     if (suivi) {
