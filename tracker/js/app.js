@@ -338,6 +338,43 @@
     box.replaceChildren(`Lat ${fmt(Math.round(c.lat))} · Long ${fmt(Math.round(c.long))}` + (ici.length ? ' · ' + ici.map(z => `${NOMS_TYPES[z.kind]} ${z.nom}`).join(', ') : ''));
   }
 
+  // Clic droit près d'un point de mon trajet ou de celui d'un ami : le point (mal lu) est supprimé, pour toute la room.
+  function supprimerPoint(x, y) {
+    const rayon = 14 * carte.dpr;
+    let meilleur = -1, dMin = rayon;
+    if (carte.calques.trace) vie.trace.forEach((p, i) => {
+      const [ex, ey] = carte.versEcran(versNorm(p.lat, p.long));
+      const dist = Math.hypot(ex - x, ey - y);
+      if (dist < dMin) { dMin = dist; meilleur = i; }
+    });
+    const ami = carte.calques.tracesAmis ? IsleRooms.pointAmiProche(x, y, rayon) : null;
+    if (ami && ami.dist < dMin) {
+      IsleRooms.retirerPointAmi(ami);
+      return alerte('Point supprimé du trajet de ton ami.', 'info');
+    }
+    if (meilleur < 0) return alerte('Clic droit sur un point d’un trajet pour le supprimer.', 'info');
+    const p = vie.trace[meilleur];
+    retirerDeMonTrajet([p]);
+    IsleRooms.retirerPoint(p);
+    alerte('Point supprimé du trajet.', 'info');
+  }
+
+  // Retire des points de mon trajet (clic droit chez moi, ou chez un ami de la room qui a supprimé un de mes points).
+  function retirerDeMonTrajet(liste) {
+    const proche = (a, b) => Math.hypot(a.lat - b.lat, a.long - b.long) <= 5;
+    const avant = vie.trace.length;
+    vie.trace = vie.trace.filter(p => !liste.some(r => proche(p, r)));
+    // Si c'était ma position actuelle, je reviens au point précédent du trajet.
+    if (vie.derniere && liste.some(r => proche(vie.derniere, r))) {
+      const der = vie.trace[vie.trace.length - 1];
+      vie.derniere = der ? { ...der } : null;
+    } else if (vie.trace.length === avant) return;
+    precedent = null;
+    sauver();
+    majCarte(false);
+    rendrePosition();
+  }
+
   // ---------- Démarrage ----------
   async function init() {
     // Carte, icônes et données : fichiers locaux de tracker/donnees/ (usage personnel). Aucun appel réseau.
@@ -422,9 +459,10 @@
     carte = new CarteGateway($('carte'), img, couches, icones);
     carte.onDeplacementManuel = () => { if (reglages.suivre) reglerSuivre(false); IsleRooms.arreterSuivi(); };
     carte.onClic = panneauClic;
+    carte.onClicDroit = supprimerPoint;
     calques = IsleCalques.creer({ carte, couches, reglages, sauver });
     calques.rendre();
-    IsleRooms.init({ carte, versNorm, suivreMoi: reglerSuivre });
+    IsleRooms.init({ carte, versNorm, suivreMoi: reglerSuivre, retirerDeMonTrajet });
     majCarte(true);
     rendrePosition(); rendreCroissance(); statuts.rendreInconnus();
     setInterval(rendrePosition, 1000);

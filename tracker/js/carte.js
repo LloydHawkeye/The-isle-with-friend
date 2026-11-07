@@ -44,6 +44,7 @@
       this.amis = [];        // membres de la room : { nom, couleur, point, trace, vieux, info }
       this.couleurMoi = '#5fe3ff';   // ma couleur de room : marqueur, halo, « Moi » et mon trajet
       this.onClic = null;
+      this.onClicDroit = null;   // (x, y) en pixels du canvas
       // Infobulle au survol d'une icône : petit cadre fixé à la souris, masqué quand il n'y a rien dessous.
       this.bulle = document.createElement('div');
       this.bulle.className = 'infobulle';
@@ -137,6 +138,7 @@
       }, { passive: false });
       let glisse = null;
       cv.addEventListener('pointerdown', e => {
+        if (e.button !== 0) return;   // clic droit : réservé à la suppression d'un point (contextmenu)
         glisse = { x: e.clientX, y: e.clientY, ox: this.ox, oy: this.oy, bouge: false };
         this.bulle.style.display = 'none';
         cv.setPointerCapture(e.pointerId);
@@ -155,6 +157,10 @@
           this.oy = glisse.oy + dy * this.dpr;
           this.sale = true;
         }
+      });
+      cv.addEventListener('contextmenu', e => {
+        e.preventDefault();
+        if (this.onClicDroit) this.onClicDroit(e.offsetX * this.dpr, e.offsetY * this.dpr);
       });
       cv.addEventListener('pointerup', e => {
         if (glisse && !glisse.bouge && this.onClic) {

@@ -111,6 +111,7 @@
         membres.clear();
         for (const m of d.membres) ajouter(m);
         synchroniserTraces();
+        appliquerRetraits();
         // Retiré par le serveur (longue absence) : on se réinscrit avec la dernière position.
         if (!membres.has(profil.id)) {
           await api(`/${profil.code}/membre`, { ...identite(), nom: profil.nom, couleur: profil.couleur });
@@ -182,6 +183,38 @@
   function publier(p) { derniere = p; envoyer(p, false); }
   // « Nettoyer map » : mon trajet est vidé chez les amis aussi.
   function nouvelleTrace() { if (profil.code && profil.partage) api(`/${profil.code}/pos`, { ...identite(), nouvelle_trace: true }); }
+  // Point mal lu supprimé à la main (clic droit) : retiré de mon trajet chez les amis aussi.
+  function retirerPoint(p) { if (profil.code && profil.partage) api(`/${profil.code}/pos`, { ...identite(), retirer: true, lat: p.lat, long: p.long }); }
+
+  // Points de mon trajet retirés à la main (par moi ou par un ami) : je les retire aussi de ma carte.
+  let derniersRetraits = '';
+  function appliquerRetraits() {
+    const moi = membres.get(profil.id), liste = moi && Array.isArray(moi.ret) ? moi.ret : [];
+    const cle = JSON.stringify(liste);
+    if (cle === derniersRetraits) return;
+    derniersRetraits = cle;
+    if (liste.length && ctx.retirerDeMonTrajet) ctx.retirerDeMonTrajet(liste.map(([lat, long]) => ({ lat, long })));
+  }
+
+  // Point du trajet d'un ami le plus proche de (x, y) en pixels du canvas, à moins de `rayon` : { id, lat, long, dist } ou null.
+  function pointAmiProche(x, y, rayon) {
+    let meilleur = null;
+    for (const [id, t] of traces) {
+      for (const [lat, long] of t.pts) {
+        const [ex, ey] = ctx.carte.versEcran(ctx.versNorm(lat, long));
+        const dist = Math.hypot(ex - x, ey - y);
+        if (dist < rayon && (!meilleur || dist < meilleur.dist)) meilleur = { id, lat, long, dist };
+      }
+    }
+    return meilleur;
+  }
+  // Point mal lu sur le trajet d'un ami : retiré tout de suite chez moi, et pour toute la room via le serveur.
+  function retirerPointAmi(p) {
+    const t = traces.get(p.id);
+    if (t) t.pts = t.pts.filter(([la, lo]) => Math.hypot(la - p.lat, lo - p.long) > 5);
+    majCarte();
+    if (profil.code) api(`/${profil.code}/pos`, { ...identite(), retirer: true, membre: p.id, lat: p.lat, long: p.long });
+  }
 
   // ---------- Affichage ----------
   const couleurSure = c => /^#[0-9a-fA-F]{6}$/.test(c) ? c : '#8fb3bf';
@@ -298,5 +331,5 @@
     rendre();
   }
 
-  global.IsleRooms = { init, publier, nouvelleTrace, arreterSuivi };
+  global.IsleRooms = { init, publier, nouvelleTrace, retirerPoint, pointAmiProche, retirerPointAmi, arreterSuivi };
 })(window);

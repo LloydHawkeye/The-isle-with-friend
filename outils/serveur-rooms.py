@@ -95,13 +95,15 @@ def public(id_, m):
     return {'id': id_, 'nom': m['nom'], 'couleur': m['couleur'],
             'lat': p['lat'] if p else None, 'long': p['long'] if p else None, 'alt': p['alt'] if p else None,
             'manuel': bool(p and p['manuel']), 'age': int((time.time() - m['t_pos']) * 1000) if p else None,
-            'n': m['trace_debut'] + len(m['trace']), 'g': m['trace_gen']}   # taille et « génération » du trajet : les clients ne téléchargent que le nouveau
+            'n': m['trace_debut'] + len(m['trace']), 'g': m['trace_gen'],   # taille et « génération » du trajet : les clients ne téléchargent que le nouveau
+            'ret': m['retires']}   # derniers points retirés à la main (par lui ou un ami) : son navigateur les retire aussi de son trajet
 
 
 def vider_trace(m):
     m['trace_debut'] += len(m['trace'])
     m['trace'] = []
     m['trace_gen'] += 1
+    m['retires'] = []
 
 
 def diffuser(room, *_):
@@ -262,7 +264,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
             if not m:
                 if len(room.membres) >= MAX_MEMBRES:
                     return self.erreur(409, 'Room pleine.')
-                m = room.membres[id_] = {'token': token, 'pos': None, 't_pos': 0, 'dernier': 0, 'trace': [], 'trace_debut': 0, 'trace_gen': 0}
+                m = room.membres[id_] = {'token': token, 'pos': None, 't_pos': 0, 'dernier': 0, 'trace': [], 'trace_debut': 0, 'trace_gen': 0, 'retires': []}
             m.update(nom=nom, couleur=couleur, vu=time.time())
             room.actif = time.time()
             diffuser(room, 'maj', public(id_, m))
@@ -272,6 +274,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
         id_, token = valide_hex(d.get('id'), 8, 32), valide_hex(d.get('token'), 32, 64)
         efface = d.get('efface') is True   # arrêt du partage : position et trajet disparaissent chez les autres
         nouvelle_trace = d.get('nouvelle_trace') is True   # nouvelle vie : on repart d'un trajet vide
+        retirer = d.get('retirer') is True   # point mal lu supprimé à la main : on le retire du trajet (lat/long = le point)
         lat, long_ = nombre(d.get('lat'), MAX_COORD), nombre(d.get('long'), MAX_COORD)
         alt = nombre(d.get('alt'), 1e7) if d.get('alt') is not None else None
         age = nombre(d.get('age'), 3600000) or 0
@@ -283,6 +286,21 @@ class Gestionnaire(BaseHTTPRequestHandler):
                 return self.erreur(403, 'Membre inconnu : rejoins la room.')
             maintenant = time.time()
             m['vu'] = room.actif = maintenant
+            if retirer:
+                # Mon trajet, ou celui d'un ami de la room (`membre`) : tout membre peut retirer un point mal lu.
+                cible_id = valide_hex(d.get('membre'), 8, 32) or id_
+                cible = room.membres.get(cible_id)
+                if not cible:
+                    return self.repondre(204)
+                garde = [p for p in cible['trace'] if math.hypot(p[0] - lat, p[1] - long_) > 5]
+                if len(garde) != len(cible['trace']):
+                    cible['trace_debut'] += len(cible['trace'])   # nouvelle « génération » : les clients retéléchargent le trajet entier
+                    cible['trace'] = garde
+                    cible['trace_gen'] += 1
+                # Le propriétaire du trajet le retire aussi de sa propre carte (même si le serveur ne l'avait pas, envois espacés).
+                cible['retires'] = (cible['retires'] + [[round(lat), round(long_)]])[-20:]
+                diffuser(room, 'maj', public(cible_id, cible))
+                return self.repondre(204)
             if efface or nouvelle_trace:
                 if efface:
                     m['pos'] = None
