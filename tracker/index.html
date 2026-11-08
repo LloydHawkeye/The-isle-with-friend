@@ -62,7 +62,15 @@
   #outilsCarte { position: absolute; top: 10px; right: 10px; display: flex; gap: 6px; align-items: center; background: rgba(13, 27, 33, .85); padding: 6px 8px; border-radius: 8px; border: 1px solid var(--bord); }
   #boussole { position: absolute; right: 12px; bottom: 12px; width: 110px; height: 110px; pointer-events: none; }
   #boussole svg { width: 100%; height: 100%; display: block; }
-  #clic { position: absolute; bottom: 10px; left: 10px; background: rgba(13, 27, 33, .85); padding: 5px 9px; border-radius: 6px; font-size: 12px; border: 1px solid var(--bord); font-variant-numeric: tabular-nums; }
+  /* Filtre par nutriment (α β γ) en bas à gauche de la carte : visible quand une espèce est choisie. */
+  #nutriments { position: absolute; left: 10px; bottom: 10px; display: flex; gap: 6px; z-index: 4; }
+  #nutriments[hidden] { display: none; }
+  #nutriments button { display: flex; align-items: center; gap: 6px; padding: 6px 10px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    background: rgba(13, 27, 33, .88); border: 2px solid var(--n); color: #e8f4f8; cursor: pointer; }
+  #nutriments button b { color: var(--n); font-size: 16px; line-height: 1; }
+  #nutriments button.eteint { opacity: .45; border-color: #3a4c54; text-decoration: line-through; }
+  #nutriments button.eteint b { color: #8aa0a8; }
+  #clic { position: absolute; bottom: 54px; left: 10px; background: rgba(13, 27, 33, .85); padding: 5px 9px; border-radius: 6px; font-size: 12px; border: 1px solid var(--bord); font-variant-numeric: tabular-nums; }
   #clic:empty { display: none; }
   #banniereVie { position: absolute; bottom: 50px; left: 50%; transform: translateX(-50%); background: #3b3214; border: 1px solid var(--or); padding: 10px 14px; border-radius: 8px; z-index: 5; }
   #chargement { position: absolute; inset: 0; display: grid; place-items: center; background: var(--fond); color: var(--doux); z-index: 10; }
@@ -214,6 +222,7 @@
 <main>
   <canvas id="carte"></canvas>
   <div id="boussole" aria-hidden="true"></div>
+  <div id="nutriments" hidden></div>
   <div id="outilsCarte">
     <label class="petit"><input type="checkbox" id="suivre"> Suivre</label>
     <button id="btnCentrer">Centrer</button>

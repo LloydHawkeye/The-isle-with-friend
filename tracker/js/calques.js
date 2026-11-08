@@ -86,8 +86,8 @@
         groupe('Sel, gastrolithes, boue', 'earth', parCle('earth')));
     }
 
-    // Affiche sur la carte tout ce que mange l'espèce choisie. Une catégorie sans aliment est éteinte.
-    function filtrerSurAliments(noms) {
+    // Affiche sur la carte tout ce que mange l'espèce choisie (selon les nutriments α β γ allumés). Une catégorie sans aliment est éteinte.
+    function filtrerSurAliments(noms, silencieux) {
       const { ALIMENTS } = global.IsleRegimes;
       const surCarte = [...new Set(noms)].map(n => ALIMENTS[n]).filter(v => v && v.cle);
       for (const cat of ['animals', 'plants']) {
@@ -97,7 +97,7 @@
       synchroniser();
       const vus = [...new Set(surCarte.map(v => v.cle))];
       const nomDe = k => NOMS_FR[k] || (Object.entries(ALIMENTS).find(([, v]) => v.cle === k) || [k])[0];
-      if (vus.length) alerte(`Carte filtrée sur ce que mange ton dino (${vus.length} types) : ${vus.map(nomDe).join(', ')}`, 'info');
+      if (vus.length && !silencieux) alerte(`Carte filtrée sur ce que mange ton dino (${vus.length} types) : ${vus.map(nomDe).join(', ')}`, 'info');
     }
 
     return { rendre, filtrerSurAliments };

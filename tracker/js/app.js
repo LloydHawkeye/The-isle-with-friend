@@ -26,7 +26,8 @@
   // La vie et les réglages ne durent que le temps de l'onglet : on refait souvent des dinos, chaque lancement repart de zéro.
   // (Les anciennes versions les gardaient d'une session à l'autre : on efface ces restes.)
   stock.effacer('vie'); stock.effacer('reglages');
-  const reglages = Object.assign({ espece: '', suivre: true, pic: 87, boussole: IsleBoussole.PAR_DEFAUT, calques: null, filtres: {} }, session.lire('reglages', {}));
+  const reglages = Object.assign({ espece: '', suivre: true, pic: 87, boussole: IsleBoussole.PAR_DEFAUT, calques: null, filtres: {},
+    nutriments: { alpha: true, beta: true, gamma: true } }, session.lire('reglages', {}));
   const nouvelleVie = () => ({ debut: Date.now(), espece: reglages.espece, zones: {}, conditions: {}, trace: [], croissance: null, derniere: null });
   let vie = session.lire('vie', null) || nouvelleVie();
   // Version du format des gabarits et des signatures de statut : si le lecteur change de méthode,
@@ -215,7 +216,32 @@
     sauver();
     rendreConditions();
     afficherRegime();
-    if (calques && REGIMES[esp]) calques.filtrerSurAliments(REGIMES[esp].aliments);
+    rendreNutriments();
+    if (calques && REGIMES[esp]) calques.filtrerSurAliments(alimentsActifs(esp));
+  }
+
+  // ---------- Filtre α β γ (bas gauche de la carte) ----------
+  // Chaque aliment de l'espèce remplit un nutriment : on n'affiche sur la carte que ceux des nutriments allumés.
+  const NUTRIMENTS = window.IsleRegimes.NUTRIMENTS;
+  const alimentsActifs = esp => NUTRIMENTS.filter(n => reglages.nutriments[n.cle]).flatMap(n => REGIMES[esp][n.cle]);
+  function rendreNutriments() {
+    const r = REGIMES[vie.espece], boite = $('nutriments');
+    boite.hidden = !r;
+    if (!r) return;
+    boite.replaceChildren(...NUTRIMENTS.map(n => {
+      const allume = reglages.nutriments[n.cle];
+      const b = el('button', { className: allume ? '' : 'eteint', title: `${n.nom} (${n.lettre}) : ${r[n.cle].join(', ')}
+Cliquer pour ${allume ? 'masquer' : 'afficher'} sur la carte.` },
+        el('b', { textContent: n.lettre }), n.nom);
+      b.style.setProperty('--n', n.couleur);
+      b.onclick = () => {
+        reglages.nutriments[n.cle] = !allume;
+        sauver();
+        rendreNutriments();
+        calques.filtrerSurAliments(alimentsActifs(vie.espece), true);
+      };
+      return b;
+    }));
   }
 
   let dernierDiag = 0;
@@ -384,6 +410,7 @@
     $('espece').append(...[''].concat(ESPECES).map(e => el('option', { value: e, textContent: e || '— choisir —' })));
     $('espece').value = vie.espece || '';
     afficherRegime();
+    rendreNutriments();
     $('espece').onchange = () => choisirEspece($('espece').value);
 
     // Blocs du panneau pliables : un clic sur le titre replie ou déplie (gardé le temps de l'onglet).
