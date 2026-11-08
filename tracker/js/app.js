@@ -230,9 +230,14 @@
     if (!r) return;
     boite.replaceChildren(...NUTRIMENTS.map(n => {
       const allume = reglages.nutriments[n.cle];
-      const b = el('button', { className: allume ? '' : 'eteint', title: `${n.nom} (${n.lettre}) : ${r[n.cle].join(', ')}
-Cliquer pour ${allume ? 'masquer' : 'afficher'} sur la carte.` },
-        el('b', { textContent: n.lettre }), n.nom);
+      // Certains aliments n'ont aucun emplacement sur la carte (proies jouées par des joueurs, Brazilnuts, Clam…) : on le dit.
+      const liste = r[n.cle], { ALIMENTS } = window.IsleRegimes;
+      const surCarte = liste.filter(a => ALIMENTS[a] && ALIMENTS[a].cle), ailleurs = liste.filter(a => !surCarte.includes(a));
+      const b = el('button', { className: allume ? '' : 'eteint', title: [`${n.nom} (${n.lettre})`,
+        `Sur la carte : ${surCarte.join(', ') || 'aucun'}`,
+        ...(ailleurs.length ? [`Pas sur la carte : ${ailleurs.join(', ')}`] : []),
+        `Clic : ${allume ? 'masquer' : 'afficher'} sur la carte.`].join('\n') },
+        el('b', { textContent: n.lettre }), n.nom, el('span', { className: 'compte', textContent: `${surCarte.length}/${liste.length}` }));
       b.style.setProperty('--n', n.couleur);
       b.onclick = () => {
         reglages.nutriments[n.cle] = !allume;

@@ -3,11 +3,17 @@
   'use strict';
   const { $, el, alerte } = global.IsleOutils;
 
-  const NOMS_FR = {
-    boar: 'Sanglier', chicken: 'Poulet', crab: 'Crabe', deer: 'Cerf', deino: 'Deino (IA)', dryo: 'Dryo (IA)', fish: 'Poisson',
-    frog: 'Grenouille', galli: 'Galli (IA)', goat: 'Chèvre', rabbit: 'Lapin', taco: 'Taco', turtle: 'Tortue',
-    gastro: 'Gastrolithe', mudwallow: 'Boue (mud wallow)', saltrock: 'Pierre à sel',
+  // Noms affichés : ceux du jeu (en anglais, aliments jamais traduits). Plantes : noms du TAB (js/regimes.js).
+  const NOMS_JEU = {
+    boar: 'Boar', chicken: 'Chicken', crab: 'Crab', deer: 'Deer', deino: 'Deinosuchus (IA)', dryo: 'Dryosaurus (IA)', fish: 'Schooling / Elite Fish',
+    frog: 'Bullfrog', galli: 'Gallimimus (IA)', goat: 'Goat', rabbit: 'Rabbit', taco: 'Taco', turtle: 'Sea Turtle',
+    gastro: 'Gastrolith', mudwallow: 'Mud Wallow', saltrock: 'Salt Lick',
   };
+  function nomJeu(k, defaut) {
+    if (NOMS_JEU[k]) return NOMS_JEU[k];
+    const noms = Object.entries(global.IsleRegimes.ALIMENTS).filter(([, v]) => v.cle === k).map(([n]) => n);
+    return noms.length ? noms.join(' / ') : (defaut || k);
+  }
 
   // reglages.calques / reglages.filtres gardent l'état des cases ; sauver() l'enregistre.
   function creer({ carte, couches, reglages, sauver }) {
@@ -65,12 +71,12 @@
       const parCle = cat => {
         const m = new Map();
         for (const r of couches.resources) if (r.category === cat) {
-          const e = m.get(r.key) || { cle: r.key, nom: NOMS_FR[r.key] || r.name, icone: r.iconKey, points: 0, zones: 0 };
+          const e = m.get(r.key) || { cle: r.key, nom: nomJeu(r.key, r.name), icone: r.iconKey, points: 0, zones: 0 };
           e.points++; m.set(r.key, e);
         }
         if (cat === 'animals') {
           for (const z of couches.aiSpawnZones) for (const k of new Set(z.speciesKeys.map(global.CarteGateway.especeIA))) {
-            const e = m.get(k) || { cle: k, nom: NOMS_FR[k] || k, icone: global.CarteGateway.ICONE_IA[k] || k, points: 0, zones: 0 };
+            const e = m.get(k) || { cle: k, nom: nomJeu(k), icone: global.CarteGateway.ICONE_IA[k] || k, points: 0, zones: 0 };
             e.zones++; m.set(k, e);
           }
         }
@@ -96,12 +102,11 @@
       }
       synchroniser();
       const vus = [...new Set(surCarte.map(v => v.cle))];
-      const nomDe = k => NOMS_FR[k] || (Object.entries(ALIMENTS).find(([, v]) => v.cle === k) || [k])[0];
-      if (vus.length && !silencieux) alerte(`Carte filtrée sur ce que mange ton dino (${vus.length} types) : ${vus.map(nomDe).join(', ')}`, 'info');
+      if (vus.length && !silencieux) alerte(`Carte filtrée sur ce que mange ton dino (${vus.length} types) : ${vus.map(k => nomJeu(k)).join(', ')}`, 'info');
     }
 
     return { rendre, filtrerSurAliments };
   }
 
-  global.IsleCalques = { creer, NOMS_FR };
+  global.IsleCalques = { creer, nomJeu };
 })(window);
