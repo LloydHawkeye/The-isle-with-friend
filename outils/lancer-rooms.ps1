@@ -36,11 +36,49 @@ function Attendre([scriptblock]$condition, [int]$max) {
     return Terminer $false
 }
 
-$cloudflared = @("$env:ProgramFiles\cloudflared\cloudflared.exe", "${env:ProgramFiles(x86)}\cloudflared\cloudflared.exe") |
-    Where-Object { Test-Path $_ } | Select-Object -First 1
-if (-not $cloudflared) { $c = Get-Command cloudflared -ErrorAction SilentlyContinue; if ($c) { $cloudflared = $c.Source } }
-if (-not $cloudflared) { Write-Host 'cloudflared est introuvable. Installe-le avec : winget install Cloudflare.cloudflared'; return }
-if (-not (Get-Command python -ErrorAction SilentlyContinue)) { Write-Host 'Python est introuvable.'; return }
+# ---------- Outils necessaires : Python et cloudflared (installes automatiquement avec winget s'ils manquent) ----------
+function TrouverCloudflared {
+    $c = @("$env:ProgramFiles\cloudflared\cloudflared.exe", "${env:ProgramFiles(x86)}\cloudflared\cloudflared.exe") |
+        Where-Object { Test-Path $_ } | Select-Object -First 1
+    if (-not $c) { $g = Get-Command cloudflared -ErrorAction SilentlyContinue; if ($g) { $c = $g.Source } }
+    return $c
+}
+# Python 3 qui fonctionne vraiment : le "python" de WindowsApps n'est qu'un raccourci vers le Microsoft Store.
+function TrouverPython {
+    $candidats = @(Get-Command python, python3 -All -ErrorAction SilentlyContinue | ForEach-Object { $_.Source }) +
+        @(Get-ChildItem "$env:LOCALAPPDATA\Programs\Python\Python3*\python.exe", "$env:ProgramFiles\Python3*\python.exe" -ErrorAction SilentlyContinue |
+            Sort-Object FullName -Descending | ForEach-Object { $_.FullName })
+    foreach ($p in $candidats) {
+        if (-not $p -or $p -like '*\WindowsApps\*') { continue }
+        try { & $p -c "import sys; sys.exit(0 if sys.version_info >= (3, 9) else 1)" 2>$null; if ($LASTEXITCODE -eq 0) { return $p } } catch { }
+    }
+    return $null
+}
+# Relit le PATH de Windows : un programme qui vient d'etre installe y figure sans relancer la fenetre.
+function RafraichirPath {
+    $env:Path = [Environment]::GetEnvironmentVariable('Path', 'Machine') + ';' + [Environment]::GetEnvironmentVariable('Path', 'User')
+}
+function Installer([string]$nom, [string]$id, [string[]]$options) {
+    if (-not (Get-Command winget -ErrorAction SilentlyContinue)) {
+        Write-Host "$nom est introuvable et winget n'est pas disponible."
+        Write-Host "Installe-le a la main (winget install $id), puis relance."
+        return $false
+    }
+    Write-Host "$nom est introuvable."
+    $r = Read-Host "L'installer automatiquement maintenant avec winget ($id) ? (O/n)"
+    if ($r -and $r.Trim().ToLower() -notin @('o', 'oui', 'y', 'yes')) { return $false }
+    Write-Host "Installation de $nom (Windows peut demander une autorisation)..."
+    & winget install --id $id -e --silent --accept-package-agreements --accept-source-agreements @options
+    RafraichirPath
+    return $true
+}
+
+$cloudflared = TrouverCloudflared
+if (-not $cloudflared -and (Installer 'cloudflared' 'Cloudflare.cloudflared' @())) { $cloudflared = TrouverCloudflared }
+if (-not $cloudflared) { Write-Host 'cloudflared reste introuvable : installe-le avec  winget install Cloudflare.cloudflared  puis relance.'; return }
+$python = TrouverPython
+if (-not $python -and (Installer 'Python' 'Python.Python.3.12' @('--scope', 'user'))) { $python = TrouverPython }
+if (-not $python) { Write-Host 'Python reste introuvable : installe-le avec  winget install Python.Python.3.12  puis relance.'; return }
 
 Write-Host 'Lancement de Isle with friends'
 Write-Host ''
@@ -69,7 +107,7 @@ try {
 
     Etape 3 'Demarrage du serveur'
     $journalServeur = Join-Path $env:TEMP 'isleplus-serveur.log'
-    $serveur = Start-Process python -ArgumentList "`"$racine\outils\serveur-rooms.py`"", '--port', $port, '--public-url', $script:url -WindowStyle Hidden -PassThru -RedirectStandardError $journalServeur
+    $serveur = Start-Process $python -ArgumentList "`"$racine\outils\serveur-rooms.py`"", '--port', $port, '--public-url', $script:url -WindowStyle Hidden -PassThru -RedirectStandardError $journalServeur
     $local = "http://localhost:$port/tracker/"   # pour le navigateur (pseudo et couleur sont retenus sous cette adresse)
     $ok = Attendre { try { Invoke-WebRequest "http://127.0.0.1:$port/tracker/" -UseBasicParsing -TimeoutSec 2 | Out-Null; $true } catch { $script:erreurServeur = $_.Exception.Message; $false } } 20
     if (-not $ok) {

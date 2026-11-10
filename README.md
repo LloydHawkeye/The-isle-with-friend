@@ -13,9 +13,12 @@ Outil de fan, non officiel, sans lien avec les développeurs du jeu.
 
 ## Installation
 
-Prérequis : Windows, Python 3.9+ (rien d'autre à installer pour le serveur), un navigateur récent, et [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/) pour jouer avec des amis :
+Prérequis : Windows, Python 3.9+ (rien d'autre à installer pour le serveur), un navigateur récent, et [cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-apps/) pour jouer avec des amis.
+
+`Lancer rooms.bat` vérifie Python et cloudflared au démarrage : s'il en manque un, il propose de l'installer automatiquement avec winget (Windows peut demander une autorisation). À la main, ce serait :
 
 ```
+winget install Python.Python.3.12
 winget install Cloudflare.cloudflared
 ```
 
