@@ -289,9 +289,24 @@
 
   function lienInvitation() { return `${urlPublique || location.origin}${location.pathname}?room=${formater(profil.code)}`; }
 
+  // Copie synchrone pendant le clic (immédiate, même quand la capture du jeu occupe la page) ; l'API presse-papier
+  // asynchrone, parfois lente à aboutir, ne sert qu'en secours.
+  function copierImmediat(texte) {
+    const zone = el('textarea', { value: texte, readOnly: true });
+    zone.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
+    document.body.append(zone);
+    zone.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+    zone.remove();
+    return ok;
+  }
   async function copier(texte, bouton) {
-    try { await navigator.clipboard.writeText(texte); bouton.textContent = 'Copié !'; }
-    catch (e) { prompt('Copie ce lien :', texte); }
+    if (copierImmediat(texte)) bouton.textContent = 'Copié !';
+    else {
+      try { await navigator.clipboard.writeText(texte); bouton.textContent = 'Copié !'; }
+      catch (e) { prompt('Copie ce lien :', texte); }
+    }
     setTimeout(() => { bouton.textContent = 'Copier le lien'; }, 1500);
   }
 
