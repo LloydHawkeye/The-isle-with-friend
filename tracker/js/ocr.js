@@ -271,6 +271,22 @@
 
   const FORMAT_NOMBRE = /^-?\d{1,3}(,\d{3})*(\.\d{1,3})?$/;
 
+  // Signe « - » devant le nombre : un trait fin, souvent plus pâle que les chiffres (lissage sur 2 lignes de pixels),
+  // que glyphes() écarte alors comme du bruit. On cherche à gauche du premier chiffre un trait horizontal à mi-hauteur,
+  // net par rapport à ce qui l'entoure au-dessus et en dessous.
+  function tiretAvant(m, premier, L) {
+    const yA = Math.round(L.haut + 0.3 * L.H), yB = Math.round(L.haut + 0.8 * L.H);
+    const dessus = Math.round(L.haut + 0.1 * L.H), dessous = Math.round(L.haut + 0.95 * L.H);
+    let run = 0, meilleur = 0;
+    for (let x = 0; x < premier.x0 - 1; x++) {
+      let fort = 0, autour = 0;
+      for (let y = Math.max(0, yA); y <= Math.min(m.h - 1, yB); y++) fort = Math.max(fort, m.W[y * m.w + x]);
+      for (const y of [dessus, dessous]) if (y >= 0 && y < m.h) autour = Math.max(autour, m.W[y * m.w + x]);
+      if (fort >= 100 && autour < fort * 0.5) { run++; meilleur = Math.max(meilleur, run); } else run = 0;
+    }
+    return meilleur >= Math.max(3, 0.3 * L.H) && meilleur <= 1.2 * L.H;
+  }
+
   function lireNombre(img, gabarits) {
     const m = carteEclat(img);
     let gs = glyphes(m);
@@ -285,6 +301,7 @@
       pire = Math.max(pire, r.max);
       margeMin = Math.min(margeMin, r.marge);
     }
+    if (!texte.startsWith('-') && tiretAvant(m, gs[0], L)) texte = '-' + texte;
     const format = FORMAT_NOMBRE.test(texte), ok = format && pire < 0.06;
     // Lecture réparée : un point parasite au milieu du nombre (poussière, « 1 » coupé en deux : « -277,6.15.474 ») est retiré,
     // seul le dernier point (celui des décimales) est gardé. Le format strict (groupes de 3 chiffres) écarte les réparations douteuses.

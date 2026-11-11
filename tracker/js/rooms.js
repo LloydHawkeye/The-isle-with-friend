@@ -200,7 +200,9 @@
   function pointAmiProche(x, y, rayon) {
     let meilleur = null;
     for (const [id, t] of traces) {
-      for (const [lat, long] of t.pts) {
+      // Points du trajet, plus sa position actuelle (le point mal lu est souvent la dernière lecture).
+      const m = membres.get(id), pts = m && m.lat != null ? t.pts.concat([[m.lat, m.long]]) : t.pts;
+      for (const [lat, long] of pts) {
         const [ex, ey] = ctx.carte.versEcran(ctx.versNorm(lat, long));
         const dist = Math.hypot(ex - x, ey - y);
         if (dist < rayon && (!meilleur || dist < meilleur.dist)) meilleur = { id, lat, long, dist };
@@ -210,8 +212,13 @@
   }
   // Point mal lu sur le trajet d'un ami : retiré tout de suite chez moi, et pour toute la room via le serveur.
   function retirerPointAmi(p) {
-    const t = traces.get(p.id);
+    const t = traces.get(p.id), m = membres.get(p.id);
     if (t) t.pts = t.pts.filter(([la, lo]) => Math.hypot(la - p.lat, lo - p.long) > 5);
+    // Sa position actuelle était ce point : en attendant la réponse du serveur, on la ramène au dernier point du trajet.
+    if (m && m.lat != null && Math.hypot(m.lat - p.lat, m.long - p.long) <= 5) {
+      const der = t && t.pts[t.pts.length - 1];
+      if (der) { m.lat = der[0]; m.long = der[1]; } else { m.lat = m.long = null; }
+    }
     majCarte();
     if (profil.code) api(`/${profil.code}/pos`, { ...identite(), retirer: true, membre: p.id, lat: p.lat, long: p.long });
   }

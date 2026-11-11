@@ -26,7 +26,8 @@
   // La vie et les réglages ne durent que le temps de l'onglet : on refait souvent des dinos, chaque lancement repart de zéro.
   // (Les anciennes versions les gardaient d'une session à l'autre : on efface ces restes.)
   stock.effacer('vie'); stock.effacer('reglages');
-  const reglages = Object.assign({ espece: '', suivre: true, pic: 87, boussole: IsleBoussole.PAR_DEFAUT, calques: null, filtres: {},
+  // Boussole tirée au hasard à chaque nouvel onglet (gardée si on recharge la page, modifiable dans les Réglages).
+  const reglages = Object.assign({ espece: '', suivre: true, pic: 87, boussole: IsleBoussole.MODELES[Math.floor(Math.random() * IsleBoussole.MODELES.length)], calques: null, filtres: {},
     nutriments: { alpha: true, beta: true, gamma: true } }, session.lire('reglages', {}));
   const nouvelleVie = () => ({ debut: Date.now(), espece: reglages.espece, zones: {}, conditions: {}, trace: [], croissance: null, derniere: null });
   let vie = session.lire('vie', null) || nouvelleVie();
@@ -168,11 +169,15 @@
   // derrière le TAB) n'est acceptée que si elle reste plausible par rapport à la dernière position connue.
   function lectureAcceptee(l, champ) {
     if (!l) return null;
-    if (l.ok) return l.valeur;
     const d = vie.derniere;
+    const dt = d ? Math.min(120, Math.max(1, (Date.now() - d.t) / 1000)) : 0;
+    const proche = v => d && Math.abs(v - d[champ]) <= VITESSE_MAX * dt + 500;
+    // Signe « - » perdu (ou en trop) : l'opposé de la lecture tombe pile sur la dernière position, pas la lecture elle-même.
+    const signe = v => (d && !proche(v) && proche(-v)) ? -v : v;
+    if (l.ok) return signe(l.valeur);
     if (!l.plausible || !d) return null;
-    const v = l.valeurPlausible, dt = Math.min(120, Math.max(1, (Date.now() - d.t) / 1000));
-    return Math.abs(v - d[champ]) <= VITESSE_MAX * dt + 500 ? v : null;
+    const v = signe(l.valeurPlausible);
+    return proche(v) ? v : null;
   }
 
   function traiterAnalyse(r, ctx) {

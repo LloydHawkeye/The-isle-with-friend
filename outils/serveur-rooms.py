@@ -297,6 +297,12 @@ class Gestionnaire(BaseHTTPRequestHandler):
                     cible['trace_debut'] += len(cible['trace'])   # nouvelle « génération » : les clients retéléchargent le trajet entier
                     cible['trace'] = garde
                     cible['trace_gen'] += 1
+                # Point mal lu = sa position actuelle : on la ramène au dernier point restant du trajet (sinon le trait
+                # vers le point lointain reste affiché chez tout le monde, la position finissant le trajet).
+                p = cible['pos']
+                if p and math.hypot(p['lat'] - lat, p['long'] - long_) <= 5:
+                    t = cible['trace']
+                    cible['pos'] = {'lat': t[-1][0], 'long': t[-1][1], 'alt': p['alt'], 'manuel': p['manuel']} if t else None
                 # Le propriétaire du trajet le retire aussi de sa propre carte (même si le serveur ne l'avait pas, envois espacés).
                 cible['retires'] = (cible['retires'] + [[round(lat), round(long_)]])[-20:]
                 diffuser(room, 'maj', public(cible_id, cible))
