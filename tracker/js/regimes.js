@@ -10,13 +10,13 @@
     // Animaux et dinosaures IA présents sur la carte
     'Boar': A('boar'), 'Deer': A('deer'), 'Chicken': A('chicken'), 'Goat': A('goat'), 'Rabbit': A('rabbit'),
     'Crab': A('crab'), 'Schooling Fish': A('fish'), 'Elite Fish': A('fish'), 'Bullfrog': A('frog'),
-    'Seaturtle': A('turtle'), 'Sea Turtle': A('turtle'), 'Gallimimus': A('galli'), 'Dryosaurus': A('dryo'), 'Deinosuchus': A('deino'),
+    'Seaturtle': A('turtle'), 'Sea Turtle': A('turtle'), 'Gallimimus': A('galli'), 'Psittacosaurus': A('taco'), 'Dryosaurus': A('dryo'), 'Deinosuchus': A('deino'),
     // Proies sans repère sur la carte (joueurs ou créatures absentes des données)
-    'Clam': A(null), 'Psittacosaurus': A(null), 'Compsognathus': A(null), 'Pterodactylus': A(null),
+    'Clam': A(null), 'Compsognathus': A(null), 'Pterodactylus': A(null),
     'Tenontosaurus': A(null), 'Herrerasaurus': A(null), 'Ceratosaurus': A(null), 'Diabloceratops': A(null), 'Carnotaurus': A(null),
     'Hypsilophodon': A(null), 'Maiasaura': A(null), 'Pachycephalosaurus': A(null), 'Stegosaurus': A(null), 'Triceratops': A(null),
     'Troodon': A(null), 'Tyrannosaurus': A(null), 'Beipiaosaurus': A(null), 'Omniraptor': A(null), 'Pteranodon': A(null),
-    'Dilophosaurus': A(null), 'Allosaurus': A(null), 'Kentrosaurus': A(null), 'Austroraptor': A(null), 'Baryonyx': A(null),
+    'Dilophosaurus': A(null), 'Allosaurus': A(null), 'Kentrosaurus': A(null), 'Austroraptor': A(null),
     // Plantes
     'Horned Melon': P('melon'), 'Azure Apollan K-Trifolium': P('azureapol'), 'Crimson Apollan K-Trifolium': P('crimapol'),
     'Violet Apollan K-Trifolium': P('violetapol'), 'Mango': P('mango'), 'Mountain Ash': P('ash'), 'Sumac': P('sumac'),
@@ -125,10 +125,7 @@
       alpha: ['Stegosaurus', 'Tenontosaurus', 'Pachycephalosaurus', 'Boar', 'Crab', 'Kentrosaurus'],
       beta: ['Diabloceratops', 'Triceratops', 'Hypsilophodon', 'Deer', 'Chicken', 'Rabbit'],
       gamma: ['Maiasaura', 'Gallimimus', 'Dryosaurus', 'Beipiaosaurus', 'Goat', 'Psittacosaurus', 'Seaturtle'] },
-    Baryonyx: { regime: 'carnivore',
-      alpha: ['Bullfrog', 'Chicken', 'Rabbit'],
-      beta: ['Deinosuchus', 'Hypsilophodon', 'Crab', 'Schooling Fish', 'Clam'],
-      gamma: ['Beipiaosaurus', 'Elite Fish', 'Psittacosaurus', 'Seaturtle'] },
+    // Espèces encore en Hordetest (bandeau « Currently in Hordetest » sur leur fiche, ex. Baryonyx) : pas encore dans Evrima stable, non listées.
   };
 
   // Liste complète (ordre α, β, γ puis les autres) pour le reste du tracker.

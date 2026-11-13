@@ -6,7 +6,7 @@
   // Noms affichés : ceux du jeu (en anglais, aliments jamais traduits). Plantes : noms du TAB (js/regimes.js).
   const NOMS_JEU = {
     boar: 'Boar', chicken: 'Chicken', crab: 'Crab', deer: 'Deer', deino: 'Deinosuchus (IA)', dryo: 'Dryosaurus (IA)', fish: 'Schooling / Elite Fish',
-    frog: 'Bullfrog', galli: 'Gallimimus (IA)', goat: 'Goat', rabbit: 'Rabbit', taco: 'Taco', turtle: 'Sea Turtle',
+    frog: 'Bullfrog', galli: 'Gallimimus (IA)', goat: 'Goat', rabbit: 'Rabbit', taco: 'Psittacosaurus (IA)', turtle: 'Sea Turtle',
     gastro: 'Gastrolith', mudwallow: 'Mud Wallow', saltrock: 'Salt Lick',
   };
   // Affichés dès l'ouverture d'un nouvel onglet (on peut toujours les décocher dans Calques).
