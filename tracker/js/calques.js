@@ -9,6 +9,9 @@
     frog: 'Bullfrog', galli: 'Gallimimus (IA)', goat: 'Goat', rabbit: 'Rabbit', taco: 'Taco', turtle: 'Sea Turtle',
     gastro: 'Gastrolith', mudwallow: 'Mud Wallow', saltrock: 'Salt Lick',
   };
+  // Affichés dès l'ouverture d'un nouvel onglet (on peut toujours les décocher dans Calques).
+  const VISIBLES_PAR_DEFAUT = ['earth:mudwallow'];
+
   function nomJeu(k, defaut) {
     if (NOMS_JEU[k]) return NOMS_JEU[k];
     const noms = Object.entries(global.IsleRegimes.ALIMENTS).filter(([, v]) => v.cle === k).map(([n]) => n);
@@ -41,8 +44,8 @@
       const groupe = (titre, cat, elements, aide) => {
         especesParCategorie[cat] = elements.map(e => e[0]);
         const cle = k => cat + ':' + k;
-        // Espèce jamais réglée : elle suit l'état de sa catégorie (éteinte par défaut).
-        for (const [k] of elements) if (!(cle(k) in carte.filtres)) carte.filtres[cle(k)] = !!carte.calques[cat];
+        // Espèce jamais réglée : elle suit l'état de sa catégorie (éteinte par défaut), sauf celles visibles d'office (boue).
+        for (const [k] of elements) if (!(cle(k) in carte.filtres)) carte.filtres[cle(k)] = VISIBLES_PAR_DEFAUT.includes(cle(k)) || !!carte.calques[cat];
         const etiquette = caseCalque(cat, titre), maitre = etiquette.querySelector('input');
         const liste = el('div', { className: 'filtres' });
         const cases = elements.map(([k, nom, icone, n]) => {
