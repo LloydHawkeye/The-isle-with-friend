@@ -302,7 +302,9 @@
       margeMin = Math.min(margeMin, r.marge);
     }
     if (!texte.startsWith('-') && tiretAvant(m, gs[0], L)) texte = '-' + texte;
-    const format = FORMAT_NOMBRE.test(texte), ok = format && pire < 0.06;
+    // Nette jusqu'à 0,075 : mesuré sur la capture décalée / redimensionnée, des lectures justes montent à 0,09 sans aucun chiffre faux
+    // (les erreurs vues sont des points ou virgules perdus, que le format attrape). Un « 4 » d'écran réel donnait 0,054 à 0,063.
+    const format = FORMAT_NOMBRE.test(texte), ok = format && pire < 0.075;
     // Lecture réparée : un point parasite au milieu du nombre (poussière, « 1 » coupé en deux : « -277,6.15.474 ») est retiré,
     // seul le dernier point (celui des décimales) est gardé. Le format strict (groupes de 3 chiffres) écarte les réparations douteuses.
     const dernier = texte.lastIndexOf('.');

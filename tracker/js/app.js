@@ -165,7 +165,7 @@
   }
 
   // ---------- Analyse d'une image ----------
-  // Une lecture nette (écart < 0,06) est prise telle quelle. Une lecture un peu moins nette (jusqu'à 0,10, pluie ou fond clair
+  // Une lecture nette (écart < 0,075) est prise telle quelle. Une lecture un peu moins nette (jusqu'à 0,10, pluie ou fond clair
   // derrière le TAB) n'est acceptée que si elle reste plausible par rapport à la dernière position connue.
   function lectureAcceptee(l, champ) {
     if (!l) return null;
@@ -178,6 +178,26 @@
     if (!l.plausible || !d) return null;
     const v = signe(l.valeurPlausible);
     return proche(v) ? v : null;
+  }
+
+  // Les chiffres de référence viennent d'une autre capture : sur ton écran, un chiffre peut ressembler un peu moins (ex. le « 4 »).
+  // Quand une coordonnée est acceptée mais lue moins nettement, on apprend ses chiffres sur ton écran (au plus toutes les 10 s),
+  // pour que les lectures suivantes redeviennent nettes. Seulement si le texte lu est déjà au bon format, sans réparation.
+  let dernierApprentissage = 0;
+  function apprendreDeLEcran(r, acceptees) {
+    if (!gabarits || !derniereLecture || Date.now() - dernierApprentissage < 10000) return;
+    let appris = 0;
+    for (const k of ['lat', 'long']) {
+      const l = r[k], img = derniereLecture.images[k];
+      if (!l || !img || l.pire < 0.04 || !/^-?\d{1,3}(,\d{3})*(\.\d{1,3})?$/.test(l.texte)) continue;
+      if (Math.abs(parseFloat(l.texte.replace(/,/g, '')) - acceptees[k]) > 0.001) continue;   // signe corrigé : on n'apprend pas
+      const a = IsleOCR.apprendre(img, l.texte);
+      if (a.ok) { gabarits = gabarits.concat(a.gabarits); appris++; }
+    }
+    if (!appris) return;
+    dernierApprentissage = Date.now();
+    if (gabarits.length > 400) gabarits = gabarits.slice(0, 32).concat(gabarits.slice(-368));
+    stock.ecrire('gabarits', gabarits);
   }
 
   function traiterAnalyse(r, ctx) {
@@ -193,6 +213,7 @@
     // Images des valeurs gardées quelques secondes : si l'utilisateur colle sa position, on apprend ses chiffres.
     if (r.zones) derniereLecture = { t: Date.now(), images: Object.fromEntries(['lat', 'long', 'alt'].filter(k => r.zones[k]).map(k => [k, IsleOCR.extraireRect(ctx, r.zones[k])])) };
     if (lat != null && long != null) {
+      apprendreDeLEcran(r, { lat, long });
       proposerPosition({ lat, long, alt: r.alt && r.alt.ok ? r.alt.valeur : null, t: Date.now() });
     }
     if (!confirme) return;   // pas de TAB lisible : ni croissance ni statuts
@@ -261,7 +282,7 @@
     const a = r.ancre;
     $('debug').textContent = `image reçue : ${r.taille[0]}×${r.taille[1]}\n`
       + (a ? `onglet STATUS REPORT trouvé en ${a.boite.x},${a.boite.y} (échelle ${a.s.toFixed(3)})\n` : 'onglet STATUS REPORT introuvable (TAB fermé ou autre onglet ?)\n')
-      + ['lat', 'long', 'alt'].map(k => `${k} : ${r[k] ? r[k].texte : '∅'} ${r[k] && r[k].ok ? '✓' : r[k] && r[k].plausible ? '≈ (réparable si cohérent)' : '✗'}${r[k] ? ` (écart ${r[k].pire.toFixed(3)})` : ''}`).join('\n')
+      + ['lat', 'long', 'alt'].map(k => `${k} : ${r[k] ? r[k].texte : '∅'} ${r[k] && r[k].ok ? '✓' : r[k] && r[k].plausible ? '≈ (moins nette : gardée si proche de ta dernière position)' : '✗'}${r[k] ? ` (écart ${r[k].pire.toFixed(3)})` : ''}`).join('\n')
       + `\ncroissance brute : ${pct(r.croissance)} · lignes de statut : ${(r.statuts || []).length} · ${r.ms.toFixed(1)} ms`;
     const box = $('diagImages');
     box.replaceChildren();
