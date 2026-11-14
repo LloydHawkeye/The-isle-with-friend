@@ -10,7 +10,7 @@ Attention : le TAB peut afficher une mauvaise liste (vu sur le Triceratops). Si 
 
 | Dino | Date | Remarque |
 |---|---|---|
-| Stegosaurus | 2026-11-14 | Le site en oubliait beaucoup. Liste presque identique à celle du Beipiaosaurus : à revérifier avec un Stego si doute. |
+| Stegosaurus | 2026-11-14 | Le site en oubliait beaucoup. |
 | Triceratops | 2026-11-14 | Identique au site. Un premier relevé montrait une liste plus courte : bug du jeu. |
 
 ## Encore d'après le site uniquement
