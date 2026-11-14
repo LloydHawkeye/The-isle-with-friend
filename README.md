@@ -56,5 +56,5 @@ Seuls le pseudo, la couleur, les coordonnées et le trajet récent (1 500 points
 
 - Code de ce dépôt : [MIT](LICENSE).
 - Données de carte (texture, couches, icônes) : instantané du projet [klong-dev/IsleLiveMap](https://github.com/klong-dev/IsleLiveMap) (MIT), lui-même issu de myislemap.com. Dépôt à usage privé (sauvegarde) : ne pas le rendre public sans vérifier les droits sur ces fichiers.
-- Régimes des espèces : d'après evrimaquickguide.com.
+- Régimes des espèces : d'après evrimaquickguide.com, corrigés avec le TAB du jeu (liste des dinos vérifiés : [REGIMES-VERIFIES.md](REGIMES-VERIFIES.md)).
 - *The Isle* et ses éléments (nom, visuels, interface) appartiennent à leurs ayants droit.

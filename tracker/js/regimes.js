@@ -67,11 +67,11 @@
       beta: ['Fireweed', 'Fiddlehead', 'Trillium', 'Crimson Apollan K-Trifolium', 'Wild Potato Root'],
       gamma: ['Russula', 'Coconut', 'Papaya', 'Brazilnuts', 'Wild Potato Vine'],
       autres: ['Horned Melon'] },
-    // Relevé dans le TAB du jeu le 2026-11-14 (le site listait en plus Variegated Orange, Agave, Sunchoke Flowers, Cashew, Pumpkin).
+    // Relevé dans le TAB du jeu le 2026-11-14 : identique au site (un premier relevé, bugué en jeu, montrait une liste plus courte).
     Triceratops: { regime: 'herbivore',
-      alpha: ['Marigold', 'Banana', 'Jackfruit'],
-      beta: ['Fiddlehead', 'Trillium', 'Crimson Apollan K-Trifolium'],
-      gamma: ['Papaya', 'Brazilnuts'] },
+      alpha: ['Marigold', 'Banana', 'Jackfruit', 'Variegated Orange'],
+      beta: ['Fiddlehead', 'Trillium', 'Crimson Apollan K-Trifolium', 'Agave', 'Sunchoke Flowers'],
+      gamma: ['Papaya', 'Brazilnuts', 'Cashew', 'Pumpkin'] },
     // Omnivores
     Beipiaosaurus: { regime: 'omnivore',
       alpha: ['Horned Melon', 'Crab', 'Schooling Fish', 'Mountain Ash', 'Marigold', 'Banana', 'Jackfruit', 'Red Currant', 'Azure Apollan K-Trifolium'],
