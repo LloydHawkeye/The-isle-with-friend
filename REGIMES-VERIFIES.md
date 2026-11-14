@@ -11,11 +11,12 @@ Attention : le TAB peut afficher une mauvaise liste (vu sur le Triceratops). Si 
 | Dino | Date | Remarque |
 |---|---|---|
 | Stegosaurus | 2026-11-14 | Le site en oubliait beaucoup. |
+| Pachycephalosaurus | 2026-11-14 | Identique au site. Trillium tombait entre les deux captures : gardé. |
 | Triceratops | 2026-11-14 | Identique au site. Un premier relevé montrait une liste plus courte : bug du jeu. |
 
 ## Encore d'après le site uniquement
 
-**Herbivores** : Diabloceratops, Dryosaurus, Hypsilophodon, Kentrosaurus, Maiasaura, Pachycephalosaurus, Tenontosaurus
+**Herbivores** : Diabloceratops, Dryosaurus, Hypsilophodon, Kentrosaurus, Maiasaura, Tenontosaurus
 
 **Omnivores** : Beipiaosaurus, Gallimimus
 

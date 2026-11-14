@@ -53,6 +53,7 @@
       alpha: ['Variegated Orange', 'Marigold', 'Mountain Ash', 'Red Currant', 'Azure Apollan K-Trifolium'],
       beta: ['Agave', 'Sunchoke Flowers', 'Radish Flower', 'Fireweed', 'Wild Potato Root', 'Crimson Apollan K-Trifolium'],
       gamma: ['Cashew', 'Pumpkin', 'Radish Root', 'Violet Apollan K-Trifolium', 'Wild Potato Vine'] },
+    // Relevé dans le TAB du jeu le 2026-11-14 : identique au site (Trillium, entre les deux captures, gardé).
     Pachycephalosaurus: { regime: 'herbivore',
       alpha: ['Azure Apollan K-Trifolium', 'Mango', 'Variegated Orange', 'Marigold', 'Banana', 'Jackfruit'],
       beta: ['Fireweed', 'Agave', 'Sunchoke Flowers', 'Fiddlehead', 'Trillium', 'Crimson Apollan K-Trifolium'],
