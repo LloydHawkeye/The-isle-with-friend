@@ -436,6 +436,10 @@
   async function init() {
     // Carte, icônes et données : fichiers locaux de tracker/donnees/ (usage personnel). Aucun appel réseau.
     couches = window.GATEWAY_COUCHES;
+    // myislemap contient des entrées sans vraie position, rangées pile dans le coin de la carte (1000, 1003) : une Papaya et une
+    // Wild Potato. On écarte tout point collé au bord, ce ne sont jamais de vraies ressources.
+    const surCarte = p => p.left > 0.005 && p.left < 0.995 && p.top > 0.005 && p.top < 0.995;
+    couches.resources = couches.resources.filter(r => surCarte(r.point));
     if (!couches) throw new Error('données de carte absentes (tracker/donnees). Lance outils\\telecharger-sources.ps1 puis outils\\generer-donnees.ps1.');
     zones = IsleZones.preparer(couches);
     $('espece').append(...[''].concat(ESPECES).map(e => el('option', { value: e, textContent: e || '— choisir —' })));

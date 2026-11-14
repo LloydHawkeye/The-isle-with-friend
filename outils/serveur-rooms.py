@@ -145,12 +145,14 @@ class Gestionnaire(BaseHTTPRequestHandler):
             a = (self.headers.get('CF-Connecting-IP') or self.headers.get('X-Forwarded-For') or a).split(',')[0].strip()
         return a
 
-    def repondre(self, statut, corps=None, type_='application/json'):
+    def repondre(self, statut, corps=None, type_='application/json', cache='no-store', etag=None):
         octets = b'' if corps is None else (corps if isinstance(corps, bytes) else json.dumps(corps).encode())
         self.send_response(statut)
         self.send_header('Content-Type', type_)
         self.send_header('Content-Length', str(len(octets)))
-        self.send_header('Cache-Control', 'no-store')
+        self.send_header('Cache-Control', cache)
+        if etag:
+            self.send_header('ETag', etag)
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.end_headers()
         if self.command != 'HEAD':
@@ -237,7 +239,19 @@ class Gestionnaire(BaseHTTPRequestHandler):
         fichier = (PUBLIC / rel).resolve()
         if PUBLIC.resolve() not in fichier.parents or not fichier.is_file():
             return self.repondre(404)
-        self.repondre(200, fichier.read_bytes(), TYPES.get(fichier.suffix.lower(), 'application/octet-stream'))
+        # Cache « à revalider » : le navigateur garde le fichier et redemande seulement s'il a changé (réponse 304 vide).
+        # La carte fait ~7 Mo : sans ça, chaque ouverture de page la renvoyait à chaque ami par la connexion de l'hôte.
+        # Un fichier modifié change d'empreinte, donc une mise à jour est toujours vue après relance.
+        st = fichier.stat()
+        empreinte = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+        if empreinte in (self.headers.get('If-None-Match') or ''):
+            self.send_response(304)
+            self.send_header('ETag', empreinte)
+            self.send_header('Cache-Control', 'no-cache')
+            self.end_headers()
+            return
+        self.repondre(200, fichier.read_bytes(), TYPES.get(fichier.suffix.lower(), 'application/octet-stream'),
+                      cache='no-cache', etag=empreinte)
 
     def creer(self):
         if self.lire_json() is None:
