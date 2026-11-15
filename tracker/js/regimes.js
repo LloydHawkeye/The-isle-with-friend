@@ -120,10 +120,11 @@
       alpha: ['Schooling Fish', 'Crab', 'Clam'],
       beta: ['Chicken', 'Hypsilophodon', 'Bullfrog', 'Rabbit', 'Troodon'],
       gamma: ['Sea Turtle', 'Psittacosaurus', 'Beipiaosaurus', 'Pterodactylus'] },
+    // Relevé dans le TAB du jeu le 2026-11-15 (le site oubliait la Seaturtle).
     Troodon: { regime: 'carnivore',
       alpha: ['Stegosaurus', 'Crab', 'Pachycephalosaurus', 'Tenontosaurus', 'Kentrosaurus'],
       beta: ['Bullfrog', 'Chicken', 'Deer', 'Rabbit', 'Compsognathus', 'Hypsilophodon'],
-      gamma: ['Goat', 'Psittacosaurus', 'Dryosaurus', 'Pteranodon', 'Maiasaura'] },
+      gamma: ['Goat', 'Seaturtle', 'Psittacosaurus', 'Dryosaurus', 'Pteranodon', 'Maiasaura'] },
     Tyrannosaurus: { regime: 'carnivore',
       alpha: ['Stegosaurus', 'Tenontosaurus', 'Pachycephalosaurus', 'Boar', 'Crab', 'Kentrosaurus'],
       beta: ['Diabloceratops', 'Triceratops', 'Hypsilophodon', 'Deer', 'Chicken', 'Rabbit'],

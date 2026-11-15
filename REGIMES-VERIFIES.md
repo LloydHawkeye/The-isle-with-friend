@@ -12,6 +12,7 @@ Attention : le TAB peut afficher une mauvaise liste (vu sur le Triceratops). Si 
 |---|---|---|
 | Stegosaurus | 2026-11-14 | Le site en oubliait beaucoup. |
 | Pachycephalosaurus | 2026-11-14 | Identique au site. Trillium tombait entre les deux captures : gardé. |
+| Troodon | 2026-11-15 | Le site oubliait la Seaturtle. |
 | Triceratops | 2026-11-14 | Identique au site. Un premier relevé montrait une liste plus courte : bug du jeu. |
 
 ## Encore d'après le site uniquement
@@ -20,7 +21,7 @@ Attention : le TAB peut afficher une mauvaise liste (vu sur le Triceratops). Si 
 
 **Omnivores** : Beipiaosaurus, Gallimimus
 
-**Carnivores** : Allosaurus, Austroraptor, Carnotaurus, Ceratosaurus, Deinosuchus, Dilophosaurus, Herrerasaurus, Omniraptor, Pteranodon, Troodon, Tyrannosaurus
+**Carnivores** : Allosaurus, Austroraptor, Carnotaurus, Ceratosaurus, Deinosuchus, Dilophosaurus, Herrerasaurus, Omniraptor, Pteranodon, Tyrannosaurus
 
 ## Pas dans le tracker
 
