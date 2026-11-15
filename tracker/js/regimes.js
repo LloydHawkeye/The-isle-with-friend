@@ -74,10 +74,12 @@
       beta: ['Fiddlehead', 'Trillium', 'Crimson Apollan K-Trifolium', 'Agave', 'Sunchoke Flowers'],
       gamma: ['Papaya', 'Brazilnuts', 'Cashew', 'Pumpkin'] },
     // Omnivores
+    // Relevé dans le TAB du jeu le 2026-11-15 (le site en listait beaucoup plus ; Sanctuary Mushroom sans nutriment).
     Beipiaosaurus: { regime: 'omnivore',
-      alpha: ['Horned Melon', 'Crab', 'Schooling Fish', 'Mountain Ash', 'Marigold', 'Banana', 'Jackfruit', 'Red Currant', 'Azure Apollan K-Trifolium'],
-      beta: ['Sumac', 'Bullfrog', 'Chanterelle Mushroom', 'Crimson Apollan K-Trifolium', 'Radish Flower', 'Fireweed', 'Fiddlehead', 'Trillium', 'Wild Potato Root'],
-      gamma: ['Russula', 'Radish Root', 'Violet Apollan K-Trifolium', 'Papaya', 'Brazilnuts', 'Wild Potato Vine'] },
+      alpha: ['Mountain Ash', 'Crab', 'Schooling Fish', 'Red Currant', 'Azure Apollan K-Trifolium'],
+      beta: ['Radish Flower', 'Bullfrog', 'Fireweed', 'Wild Potato Root', 'Crimson Apollan K-Trifolium'],
+      gamma: ['Radish Root', 'Violet Apollan K-Trifolium', 'Wild Potato Vine'],
+      autres: ['Sanctuary Mushroom'] },
     Gallimimus: { regime: 'omnivore',
       alpha: ['Variegated Orange', 'Crab', 'Marigold', 'Mountain Ash', 'Banana', 'Jackfruit'],
       beta: ['Agave', 'Bullfrog', 'Sunchoke Flowers', 'Radish Flower', 'Fireweed', 'Fiddlehead', 'Trillium', 'Crimson Apollan K-Trifolium'],
