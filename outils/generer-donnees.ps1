@@ -14,6 +14,13 @@ $json = [IO.File]::ReadAllText("$Sources\GatewayMapLayers.json")
 Copy-Item -LiteralPath "$Sources\GatewayMap.webp" -Destination "$Cible\GatewayMap.webp" -Force
 Copy-Item -Path "$Sources\icones\*.png" -Destination "$Cible\icones" -Force
 
+# Icones regroupees en un seul .js (data URLs) : un seul fichier a recevoir quand un ami heberge,
+# au lieu de 35 petites requetes dont certaines echouaient (la carte affichait alors des points).
+$lignes = Get-ChildItem -LiteralPath "$Cible\icones" -Filter *.png | Sort-Object Name | ForEach-Object {
+    "  '$($_.BaseName)': 'data:image/png;base64," + [Convert]::ToBase64String([IO.File]::ReadAllBytes($_.FullName)) + "',"
+}
+[IO.File]::WriteAllText("$Cible\icones.js", "window.GATEWAY_ICONES = {`n" + ($lignes -join "`n") + "`n};`n", $utf8)
+
 # Capture TAB de référence (1920x1080) en data URL : lisible par le canvas même en file://.
 # Elle est versionnée (tracker/reference/) : l'outil marche sans aucune préparation.
 if (Test-Path -LiteralPath $Reference) {

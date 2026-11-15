@@ -51,7 +51,7 @@
         const cases = elements.map(([k, nom, icone, n]) => {
           const cb = el('input', { type: 'checkbox' });
           cb.onchange = () => { carte.filtres[cle(k)] = cb.checked; synchroniser(); };
-          liste.append(el('label', {}, cb, el('img', { src: `donnees/icones/${icone}.png`, alt: '', onerror() { this.remove(); } }), ` ${nom} `, el('span', { className: 'petit', textContent: n })));
+          liste.append(el('label', {}, cb, el('img', { src: (global.GATEWAY_ICONES || {})[icone] || `donnees/icones/${icone}.png`, alt: '', onerror() { this.remove(); } }), ` ${nom} `, el('span', { className: 'petit', textContent: n })));
           return cb;
         });
         const synchro = () => {

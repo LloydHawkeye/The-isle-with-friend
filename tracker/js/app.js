@@ -517,7 +517,9 @@
     const img = await charger('donnees/GatewayMap.webp');
     const cles = new Set(couches.resources.map(r => r.iconKey).concat(couches.icons.map(i => i.key)));
     const icones = new Map();
-    await Promise.all([...cles].map(k => charger(`donnees/icones/${k}.png`).then(i => icones.set(k, i), () => {})));
+    // Icônes prises dans donnees/icones.js (un seul fichier) ; le .png séparé ne sert qu'en secours.
+    const sourceIcone = k => (window.GATEWAY_ICONES || {})[k] || `donnees/icones/${k}.png`;
+    await Promise.all([...cles].map(k => charger(sourceIcone(k)).then(i => icones.set(k, i), () => {})));
     carte = new CarteGateway($('carte'), img, couches, icones);
     carte.onDeplacementManuel = () => { if (reglages.suivre) reglerSuivre(false); IsleRooms.arreterSuivi(); };
     carte.onClic = panneauClic;
