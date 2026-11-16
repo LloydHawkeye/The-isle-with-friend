@@ -114,8 +114,9 @@
       alpha: ['Crab', 'Schooling Fish', 'Tenontosaurus', 'Pachycephalosaurus', 'Boar'],
       beta: ['Bullfrog', 'Omniraptor', 'Hypsilophodon', 'Chicken'],
       gamma: ['Dryosaurus', 'Pteranodon', 'Beipiaosaurus', 'Goat', 'Seaturtle', 'Gallimimus'] },
+    // Relevé dans le TAB du jeu le 2026-11-16 : identique au site.
     Omniraptor: { regime: 'carnivore',
-      alpha: ['Boar', 'Herrerasaurus', 'Pachycephalosaurus', 'Ceratosaurus', 'Stegosaurus', 'Kentrosaurus'],
+      alpha: ['Boar', 'Stegosaurus', 'Herrerasaurus', 'Pachycephalosaurus', 'Ceratosaurus', 'Kentrosaurus'],
       beta: ['Carnotaurus', 'Diabloceratops', 'Troodon', 'Deer', 'Rabbit'],
       gamma: ['Dryosaurus', 'Psittacosaurus', 'Gallimimus', 'Maiasaura'] },
     Pteranodon: { regime: 'carnivore',
