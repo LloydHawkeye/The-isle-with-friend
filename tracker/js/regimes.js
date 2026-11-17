@@ -94,6 +94,7 @@
       alpha: ['Crab', 'Schooling Fish', 'Clam'],
       beta: ['Bullfrog', 'Chicken', 'Rabbit', 'Deinosuchus', 'Hypsilophodon'],
       gamma: ['Beipiaosaurus', 'Elite Fish', 'Psittacosaurus', 'Seaturtle'] },
+    // Relevé dans le TAB du jeu le 2026-11-17 : identique au site.
     Carnotaurus: { regime: 'carnivore',
       alpha: ['Pachycephalosaurus', 'Tenontosaurus', 'Herrerasaurus', 'Boar'],
       beta: ['Omniraptor', 'Diabloceratops', 'Troodon', 'Deer'],
