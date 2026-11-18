@@ -17,6 +17,7 @@ Attention : le TAB peut afficher une mauvaise liste (vu sur le Triceratops). Si 
 | Beipiaosaurus | 2026-11-15 | Liste plus courte que sur le site. Sanctuary Mushroom ajouté (sans nutriment). |
 | Omniraptor | 2026-11-16 | Identique au site. |
 | Carnotaurus | 2026-11-17 | Identique au site. |
+| Tyrannosaurus | 2026-11-18 | Identique au site. |
 
 ## Encore d'après le site uniquement
 
@@ -24,7 +25,7 @@ Attention : le TAB peut afficher une mauvaise liste (vu sur le Triceratops). Si 
 
 **Omnivores** : Gallimimus
 
-**Carnivores** : Allosaurus, Austroraptor, Ceratosaurus, Deinosuchus, Dilophosaurus, Herrerasaurus, Pteranodon, Tyrannosaurus
+**Carnivores** : Allosaurus, Austroraptor, Ceratosaurus, Deinosuchus, Dilophosaurus, Herrerasaurus, Pteranodon
 
 ## Pas dans le tracker
 

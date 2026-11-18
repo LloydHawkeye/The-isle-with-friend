@@ -129,8 +129,9 @@
       alpha: ['Stegosaurus', 'Crab', 'Pachycephalosaurus', 'Tenontosaurus', 'Kentrosaurus'],
       beta: ['Bullfrog', 'Chicken', 'Deer', 'Rabbit', 'Compsognathus', 'Hypsilophodon'],
       gamma: ['Goat', 'Seaturtle', 'Psittacosaurus', 'Dryosaurus', 'Pteranodon', 'Maiasaura'] },
+    // Relevé dans le TAB du jeu le 2026-11-18 : identique au site.
     Tyrannosaurus: { regime: 'carnivore',
-      alpha: ['Stegosaurus', 'Tenontosaurus', 'Pachycephalosaurus', 'Boar', 'Crab', 'Kentrosaurus'],
+      alpha: ['Stegosaurus', 'Tenontosaurus', 'Pachycephalosaurus', 'Kentrosaurus', 'Boar', 'Crab'],
       beta: ['Diabloceratops', 'Triceratops', 'Hypsilophodon', 'Deer', 'Chicken', 'Rabbit'],
       gamma: ['Maiasaura', 'Gallimimus', 'Dryosaurus', 'Beipiaosaurus', 'Goat', 'Psittacosaurus', 'Seaturtle'] },
     // Espèces encore en Hordetest (bandeau « Currently in Hordetest » sur leur fiche, ex. Baryonyx) : pas encore dans Evrima stable, non listées.
