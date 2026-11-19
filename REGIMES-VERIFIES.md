@@ -6,6 +6,8 @@ Mettre à jour cette liste à chaque relevé.
 
 Attention : le TAB peut afficher une mauvaise liste (vu sur le Triceratops). Si un relevé paraît bizarre, refaire la capture plus tard ou après avoir rouvert le TAB.
 
+La liste dépend aussi de la croissance : le Sanctuary Mushroom ne sert qu'aux petits, et disparaît du régime passé un certain pourcentage. D'autres aliments apparaissent peut-être plus tard. À comparer avec une capture adulte : **Beipiaosaurus, Diabloceratops, Hypsilophodon** (listes plus courtes que sur le site).
+
 ## Vérifiés dans le TAB
 
 | Dino | Date | Remarque |
@@ -22,6 +24,9 @@ Attention : le TAB peut afficher une mauvaise liste (vu sur le Triceratops). Si 
 | Hypsilophodon | 2026-11-19 | Marigold en plus, sans Horned Melon, Sumac, Chanterelle. Sanctuary Mushroom ajouté. |
 | Kentrosaurus | 2026-11-19 | Le site oubliait Cashew et Pumpkin. Sanctuary Mushroom ajouté. |
 | Allosaurus | 2026-11-19 | Identique au site. |
+| Ceratosaurus | 2026-11-19 | Identique au site. |
+| Dilophosaurus | 2026-11-19 | Identique au site. |
+| Pteranodon | 2026-11-19 | Identique au site. |
 
 ## Encore d'après le site uniquement
 
@@ -29,7 +34,7 @@ Attention : le TAB peut afficher une mauvaise liste (vu sur le Triceratops). Si 
 
 **Omnivores** : Gallimimus
 
-**Carnivores** : Austroraptor, Ceratosaurus, Deinosuchus, Dilophosaurus, Herrerasaurus, Pteranodon
+**Carnivores** : Austroraptor, Deinosuchus, Herrerasaurus
 
 ## Pas dans le tracker
 

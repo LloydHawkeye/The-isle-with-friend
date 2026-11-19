@@ -106,6 +106,7 @@
       alpha: ['Pachycephalosaurus', 'Tenontosaurus', 'Herrerasaurus', 'Boar'],
       beta: ['Omniraptor', 'Diabloceratops', 'Troodon', 'Deer'],
       gamma: ['Dryosaurus', 'Gallimimus', 'Maiasaura'] },
+    // Relevé dans le TAB du jeu le 2026-11-19 : identique au site.
     Ceratosaurus: { regime: 'carnivore',
       alpha: ['Stegosaurus', 'Tenontosaurus', 'Pachycephalosaurus', 'Ceratosaurus', 'Kentrosaurus'],
       beta: ['Carnotaurus', 'Deinosuchus', 'Omniraptor', 'Diabloceratops', 'Deer'],
@@ -114,6 +115,7 @@
       alpha: ['Stegosaurus', 'Tenontosaurus', 'Pachycephalosaurus', 'Ceratosaurus', 'Kentrosaurus'],
       beta: ['Carnotaurus', 'Omniraptor', 'Diabloceratops', 'Deinosuchus', 'Troodon', 'Bullfrog'],
       gamma: ['Elite Fish', 'Gallimimus', 'Beipiaosaurus', 'Maiasaura', 'Sea Turtle'] },
+    // Relevé dans le TAB du jeu le 2026-11-19 : identique au site.
     Dilophosaurus: { regime: 'carnivore',
       alpha: ['Boar', 'Tenontosaurus', 'Herrerasaurus', 'Ceratosaurus'],
       beta: ['Diabloceratops', 'Carnotaurus', 'Hypsilophodon', 'Deer', 'Chicken'],
@@ -127,10 +129,11 @@
       alpha: ['Boar', 'Stegosaurus', 'Herrerasaurus', 'Pachycephalosaurus', 'Ceratosaurus', 'Kentrosaurus'],
       beta: ['Carnotaurus', 'Diabloceratops', 'Troodon', 'Deer', 'Rabbit'],
       gamma: ['Dryosaurus', 'Psittacosaurus', 'Gallimimus', 'Maiasaura'] },
+    // Relevé dans le TAB du jeu le 2026-11-19 : identique au site.
     Pteranodon: { regime: 'carnivore',
       alpha: ['Schooling Fish', 'Crab', 'Clam'],
       beta: ['Chicken', 'Hypsilophodon', 'Bullfrog', 'Rabbit', 'Troodon'],
-      gamma: ['Sea Turtle', 'Psittacosaurus', 'Beipiaosaurus', 'Pterodactylus'] },
+      gamma: ['Seaturtle', 'Psittacosaurus', 'Beipiaosaurus', 'Pterodactylus'] },
     // Relevé dans le TAB du jeu le 2026-11-15 (le site oubliait la Seaturtle).
     Troodon: { regime: 'carnivore',
       alpha: ['Stegosaurus', 'Crab', 'Pachycephalosaurus', 'Tenontosaurus', 'Kentrosaurus'],
