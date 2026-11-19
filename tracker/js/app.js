@@ -141,22 +141,16 @@
 
   // ---------- Croissance ----------
   // La barre peut s'animer à l'ouverture du TAB ou être cachée par le curseur : une valeur n'est retenue
-  // que si 3 lectures de suite concordent, et une baisse doit durer plus de 4 s pour suggérer une nouvelle vie.
+  // que si 3 lectures de suite concordent. Une baisse est ignorée : c'était presque toujours une fausse lecture
+  // (l'ancien bandeau « nettoyer la map ? » se trompait). Pour un nouveau dino, bouton « Nettoyer map ».
   const tamponCroissance = [];
-  let baisseDepuis = 0;
   function proposerCroissance(v) {
     if (v == null) return;
     tamponCroissance.push(v);
     if (tamponCroissance.length > 3) tamponCroissance.shift();
     if (tamponCroissance.length < 3 || Math.max(...tamponCroissance) - Math.min(...tamponCroissance) > 0.004) return;
     const m = tamponCroissance[2];
-    if (vie.croissance != null && m < vie.croissance - 0.08) {
-      if (!baisseDepuis) baisseDepuis = Date.now();
-      else if (Date.now() - baisseDepuis > 4000) $('banniereVie').hidden = false;
-      return;
-    }
-    baisseDepuis = 0;
-    if (vie.croissance != null && m < vie.croissance) return; // la croissance ne redescend pas : petite variation de lecture
+    if (vie.croissance != null && m < vie.croissance) return; // la croissance ne redescend pas : lecture fausse ou imprécise
     if (vie.croissance != null && vie.croissance < LIMITE_PRIME && m >= LIMITE_PRIME) {
       alerte('75 % atteint : les conditions Prime sont verrouillées. Teste le 4e slot de mutation.', 'attention');
     }
@@ -467,11 +461,9 @@
       sauver(); rendreConditions();
     });
     $('btnCapture').onclick = () => (capture.actif ? capture.arreter() : capture.demarrer());
-    const recommencer = () => { IsleRooms.nouvelleTrace(); vie = nouvelleVie(); sauver(); $('banniereVie').hidden = true; precedent = null; tamponCroissance.length = 0; majCarte(false); rendrePosition(); rendreCroissance(); };
+    const recommencer = () => { IsleRooms.nouvelleTrace(); vie = nouvelleVie(); sauver(); precedent = null; tamponCroissance.length = 0; majCarte(false); rendrePosition(); rendreCroissance(); };
     $('btnResetPrime').onclick = () => { IslePrime.annulerCorrections(vie); sauver(); rendreConditions(); };
     $('btnVie').onclick = () => { if (confirm('Nettoyer la map ? Ton trajet, les zones visitées et les conditions Prime seront remis à zéro.')) recommencer(); };
-    $('btnVieOui').onclick = recommencer;
-    $('btnVieNon').onclick = () => { $('banniereVie').hidden = true; baisseDepuis = 0; vie.croissance = null; };
     $('btnRecal').onclick = recalibrer;
     $('btnReinit').onclick = async () => {
       gabarits = null;
