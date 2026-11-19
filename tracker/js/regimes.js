@@ -92,10 +92,11 @@
       gamma: ['Pumpkin', 'Radish Root', 'Violet Apollan K-Trifolium', 'Papaya', 'Brazilnuts'],
       autres: ['Cashew'] },
     // Carnivores
+    // Relevé dans le TAB du jeu le 2026-11-19 : identique au site.
     Allosaurus: { regime: 'carnivore',
-      alpha: ['Stegosaurus', 'Tenontosaurus', 'Boar', 'Kentrosaurus'],
+      alpha: ['Stegosaurus', 'Kentrosaurus', 'Tenontosaurus', 'Boar'],
       beta: ['Diabloceratops', 'Triceratops', 'Deer'],
-      gamma: ['Maiasaura', 'Dryosaurus', 'Goat'] },
+      gamma: ['Dryosaurus', 'Maiasaura', 'Goat'] },
     Austroraptor: { regime: 'carnivore',
       alpha: ['Crab', 'Schooling Fish', 'Clam'],
       beta: ['Bullfrog', 'Chicken', 'Rabbit', 'Deinosuchus', 'Hypsilophodon'],

@@ -21,6 +21,7 @@ Attention : le TAB peut afficher une mauvaise liste (vu sur le Triceratops). Si 
 | Diabloceratops | 2026-11-19 | Plus court que le site (sans Horned Melon, Sumac, Chanterelle, Crimson Apollan). Sanctuary Mushroom ajouté. |
 | Hypsilophodon | 2026-11-19 | Marigold en plus, sans Horned Melon, Sumac, Chanterelle. Sanctuary Mushroom ajouté. |
 | Kentrosaurus | 2026-11-19 | Le site oubliait Cashew et Pumpkin. Sanctuary Mushroom ajouté. |
+| Allosaurus | 2026-11-19 | Identique au site. |
 
 ## Encore d'après le site uniquement
 
@@ -28,7 +29,7 @@ Attention : le TAB peut afficher une mauvaise liste (vu sur le Triceratops). Si 
 
 **Omnivores** : Gallimimus
 
-**Carnivores** : Allosaurus, Austroraptor, Ceratosaurus, Deinosuchus, Dilophosaurus, Herrerasaurus, Pteranodon
+**Carnivores** : Austroraptor, Ceratosaurus, Deinosuchus, Dilophosaurus, Herrerasaurus, Pteranodon
 
 ## Pas dans le tracker
 
