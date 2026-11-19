@@ -19,10 +19,12 @@ Attention : le TAB peut afficher une mauvaise liste (vu sur le Triceratops). Si 
 | Carnotaurus | 2026-11-17 | Identique au site. |
 | Tyrannosaurus | 2026-11-18 | Identique au site. |
 | Diabloceratops | 2026-11-19 | Plus court que le site (sans Horned Melon, Sumac, Chanterelle, Crimson Apollan). Sanctuary Mushroom ajouté. |
+| Hypsilophodon | 2026-11-19 | Marigold en plus, sans Horned Melon, Sumac, Chanterelle. Sanctuary Mushroom ajouté. |
+| Kentrosaurus | 2026-11-19 | Le site oubliait Cashew et Pumpkin. Sanctuary Mushroom ajouté. |
 
 ## Encore d'après le site uniquement
 
-**Herbivores** : Dryosaurus, Hypsilophodon, Kentrosaurus, Maiasaura, Tenontosaurus
+**Herbivores** : Dryosaurus, Maiasaura, Tenontosaurus
 
 **Omnivores** : Gallimimus
 
