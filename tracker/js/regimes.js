@@ -33,10 +33,12 @@
   // autres : listés sans nutriment (Tenontosaurus : le Horned Melon donne des spasmes ; Gallimimus : cajou « non classé »).
   const ESPECES = {
     // Herbivores
+    // Relevé dans le TAB du jeu le 2026-11-19 (plus court que le site ; Sanctuary Mushroom sans nutriment).
     Diabloceratops: { regime: 'herbivore',
-      alpha: ['Horned Melon', 'Azure Apollan K-Trifolium', 'Mango', 'Mountain Ash'],
-      beta: ['Sumac', 'Chanterelle Mushroom', 'Crimson Apollan K-Trifolium', 'Fireweed', 'Radish Flower'],
-      gamma: ['Russula', 'Coconut', 'Radish Root', 'Violet Apollan K-Trifolium'] },
+      alpha: ['Mountain Ash', 'Azure Apollan K-Trifolium', 'Mango'],
+      beta: ['Radish Flower', 'Fireweed'],
+      gamma: ['Radish Root', 'Violet Apollan K-Trifolium', 'Russula', 'Coconut'],
+      autres: ['Sanctuary Mushroom'] },
     Dryosaurus: { regime: 'herbivore',
       alpha: ['Horned Melon', 'Variegated Orange', 'Marigold', 'Red Currant', 'Azure Apollan K-Trifolium'],
       beta: ['Sumac', 'Chanterelle Mushroom', 'Crimson Apollan K-Trifolium', 'Agave', 'Sunchoke Flowers', 'Wild Potato Root'],
