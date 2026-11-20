@@ -27,10 +27,11 @@ La liste dépend aussi de la croissance : le Sanctuary Mushroom ne sert qu'aux p
 | Ceratosaurus | 2026-11-19 | Identique au site. |
 | Dilophosaurus | 2026-11-19 | Identique au site. |
 | Pteranodon | 2026-11-19 | Identique au site. |
+| Tenontosaurus | 2026-11-20 | α, β, γ identiques au site. Haut de la liste non capturé : Horned Melon (sans nutriment) gardé d'après le site. |
 
 ## Encore d'après le site uniquement
 
-**Herbivores** : Dryosaurus, Maiasaura, Tenontosaurus
+**Herbivores** : Dryosaurus, Maiasaura
 
 **Omnivores** : Gallimimus
 

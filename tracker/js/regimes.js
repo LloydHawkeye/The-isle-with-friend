@@ -69,6 +69,7 @@
       alpha: ['Horned Melon', 'Mountain Ash', 'Marigold', 'Banana', 'Jackfruit'],
       beta: ['Sumac', 'Chanterelle Mushroom', 'Crimson Apollan K-Trifolium', 'Radish Flower', 'Fireweed', 'Fiddlehead', 'Trillium'],
       gamma: ['Russula', 'Radish Root', 'Violet Apollan K-Trifolium', 'Papaya', 'Brazilnuts'] },
+    // Relevé dans le TAB du jeu le 2026-11-20 : α, β, γ identiques au site (haut de liste non capturé : Horned Melon gardé).
     Tenontosaurus: { regime: 'herbivore',
       alpha: ['Azure Apollan K-Trifolium', 'Mango', 'Marigold', 'Banana', 'Jackfruit', 'Red Currant'],
       beta: ['Fireweed', 'Fiddlehead', 'Trillium', 'Crimson Apollan K-Trifolium', 'Wild Potato Root'],
