@@ -39,3 +39,32 @@ La liste dépend aussi de la croissance : le Sanctuary Mushroom ne sert qu'aux p
 ## Pas dans le tracker
 
 Espèces encore en Hordetest ou « coming soon » sur le site : Baryonyx, Oviraptor.
+
+### En attente (relevés sur le Hordetest)
+
+À n'intégrer dans `tracker/js/regimes.js` que quand l'espèce arrive dans Evrima stable, et après avoir revérifié le TAB à ce moment-là.
+
+**Oviraptor**, relevé le 2026-11-20 (omnivore) :
+
+```js
+Oviraptor: { regime: 'omnivore',
+  alpha: ['Boar', 'Crab', 'Herrerasaurus', 'Pachycephalosaurus', 'Ceratosaurus', 'Azure Apollan K-Trifolium', 'Schooling Fish',
+    'Mango', 'Variegated Orange', 'Marigold', 'Mountain Ash'],
+  beta: ['Bullfrog', 'Compsognathus', 'Deer', 'Rabbit', 'Fireweed', 'Agave', 'Sunchoke Flowers', 'Radish Flower'],
+  gamma: ['Psittacosaurus', 'Gallimimus', 'Maiasaura', 'Russula', 'Coconut', 'Cashew', 'Pumpkin', 'Radish Root',
+    'Violet Apollan K-Trifolium'],
+  autres: ['Sanctuary Mushroom'] },
+```
+
+Il faudra aussi ajouter `'Oviraptor': A(null)` dans `ALIMENTS` (comme proie, si d'autres dinos le mangent).
+
+**Baryonyx**, relevé le 2026-11-20 (carnivore) :
+
+```js
+Baryonyx: { regime: 'carnivore',
+  alpha: ['Stegosaurus', 'Kentrosaurus', 'Tenontosaurus', 'Boar'],
+  beta: ['Diabloceratops', 'Triceratops', 'Deer'],
+  gamma: ['Dryosaurus', 'Maiasaura', 'Goat'] },
+```
+
+Il faudra aussi ajouter `'Baryonyx': A(null)` dans `ALIMENTS` (comme proie, si d'autres dinos le mangent).
