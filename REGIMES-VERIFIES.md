@@ -6,7 +6,7 @@ Mettre à jour cette liste à chaque relevé.
 
 Attention : le TAB peut afficher une mauvaise liste (vu sur le Triceratops). Si un relevé paraît bizarre, refaire la capture plus tard ou après avoir rouvert le TAB.
 
-La liste dépend aussi de la croissance : le Sanctuary Mushroom ne sert qu'aux petits, et disparaît du régime passé un certain pourcentage. D'autres aliments apparaissent peut-être plus tard. À comparer avec une capture adulte : **Beipiaosaurus, Diabloceratops, Hypsilophodon** (listes plus courtes que sur le site).
+La liste dépend aussi de la croissance : le Sanctuary Mushroom ne sert qu'aux petits, et disparaît du régime passé un certain pourcentage. D'autres aliments changent aussi : le Kentrosaurus n'a pas la même liste à 25 % et à 50 % (5 aliments ajoutés, 6 retirés). Le tracker peut garder plusieurs relevés par dino, chacun avec sa croissance (`croissance` et `autresReleves` dans `regimes.js`). Il prend celui le plus proche de ta croissance lue dans le TAB, et refiltre la carte quand ça change. Pour un nouveau relevé, donner la croissance de la capture. À comparer avec une capture adulte : **Beipiaosaurus, Diabloceratops, Hypsilophodon** (listes plus courtes que sur le site).
 
 ## Vérifiés dans le TAB
 
@@ -22,7 +22,7 @@ La liste dépend aussi de la croissance : le Sanctuary Mushroom ne sert qu'aux p
 | Tyrannosaurus | 2026-11-18 | Identique au site. |
 | Diabloceratops | 2026-11-19 | Plus court que le site (sans Horned Melon, Sumac, Chanterelle, Crimson Apollan). Sanctuary Mushroom ajouté. |
 | Hypsilophodon | 2026-11-19 | Marigold en plus, sans Horned Melon, Sumac, Chanterelle. Sanctuary Mushroom ajouté. |
-| Kentrosaurus | 2026-11-21 | Confirmé à 50 % de croissance. Remplace le relevé du 19/11 : Jackfruit, Fiddlehead, Trillium, Crimson Apollan, Papaya à la place de Variegated Orange, Agave, Sunchoke, Cashew, Pumpkin, Sanctuary Mushroom. |
+| Kentrosaurus | 2026-11-21 | Deux relevés gardés : à 25 % (19/11) et à 50 % (21/11). À 50 % : Jackfruit, Fiddlehead, Trillium, Crimson Apollan, Papaya à la place de Variegated Orange, Agave, Sunchoke, Cashew, Pumpkin, Sanctuary Mushroom. |
 | Allosaurus | 2026-11-19 | Identique au site. |
 | Ceratosaurus | 2026-11-19 | Identique au site. |
 | Dilophosaurus | 2026-11-19 | Identique au site. |

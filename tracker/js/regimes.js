@@ -49,12 +49,18 @@
       beta: ['Fireweed', 'Fiddlehead', 'Trillium', 'Crimson Apollan K-Trifolium'],
       gamma: ['Russula', 'Coconut', 'Papaya', 'Brazilnuts'],
       autres: ['Sanctuary Mushroom'] },
-    // Relevé dans le TAB du jeu le 2026-11-21, confirmé à 50 % de croissance (remplace celui du 19/11, qui avait Variegated Orange, Agave,
-    // Sunchoke, Cashew, Pumpkin et Sanctuary Mushroom à la place de Jackfruit, Fiddlehead, Trillium, Crimson Apollan, Papaya).
-    Kentrosaurus: { regime: 'herbivore',
+    // Relevés dans le TAB du jeu : à 50 % le 2026-11-21, à 25 % le 2026-11-19 (la liste change avec la croissance).
+    Kentrosaurus: { regime: 'herbivore', croissance: 0.5,
       alpha: ['Mountain Ash', 'Marigold', 'Jackfruit', 'Azure Apollan K-Trifolium', 'Mango'],
       beta: ['Radish Flower', 'Fireweed', 'Fiddlehead', 'Trillium', 'Crimson Apollan K-Trifolium'],
-      gamma: ['Radish Root', 'Violet Apollan K-Trifolium', 'Papaya', 'Russula', 'Coconut'] },
+      gamma: ['Radish Root', 'Violet Apollan K-Trifolium', 'Papaya', 'Russula', 'Coconut'],
+      autresReleves: [
+        { croissance: 0.25,
+          alpha: ['Azure Apollan K-Trifolium', 'Mango', 'Variegated Orange', 'Marigold', 'Mountain Ash'],
+          beta: ['Fireweed', 'Agave', 'Sunchoke Flowers', 'Radish Flower'],
+          gamma: ['Russula', 'Coconut', 'Cashew', 'Pumpkin', 'Radish Root', 'Violet Apollan K-Trifolium'],
+          autres: ['Sanctuary Mushroom'] },
+      ] },
     Maiasaura: { regime: 'herbivore',
       alpha: ['Variegated Orange', 'Marigold', 'Mountain Ash', 'Red Currant', 'Azure Apollan K-Trifolium'],
       beta: ['Agave', 'Sunchoke Flowers', 'Radish Flower', 'Fireweed', 'Wild Potato Root', 'Crimson Apollan K-Trifolium'],
@@ -149,7 +155,22 @@
   };
 
   // Liste complète (ordre α, β, γ puis les autres) pour le reste du tracker.
-  for (const e of Object.values(ESPECES)) e.aliments = [...e.alpha, ...e.beta, ...e.gamma, ...(e.autres || [])];
+  const completer = e => { e.aliments = [...e.alpha, ...e.beta, ...e.gamma, ...(e.autres || [])]; };
+  for (const e of Object.values(ESPECES)) {
+    completer(e);
+    for (const r of e.autresReleves || []) { r.regime = e.regime; completer(r); }
+  }
+
+  // Le régime change avec la croissance : si une espèce a des relevés à plusieurs croissances (champ croissance + autresReleves),
+  // on prend celui dont la croissance est la plus proche de la tienne (à égalité, le plus grand). Sans croissance lue : la liste principale.
+  function regime(espece, croissance) {
+    const e = ESPECES[espece];
+    if (!e || e.croissance == null || !e.autresReleves || croissance == null) return e;
+    return [e, ...e.autresReleves].reduce((m, r) => {
+      const d = Math.abs(r.croissance - croissance), dm = Math.abs(m.croissance - croissance);
+      return d < dm - 1e-9 || (Math.abs(d - dm) < 1e-9 && r.croissance > m.croissance) ? r : m;
+    });
+  }
 
   // Nutriments (en-têtes « α | Carbs », « β | Proteins », « γ | Lipids » des fiches) : chaque aliment remplit l'un des trois.
   const NUTRIMENTS = [
@@ -158,5 +179,5 @@
     { cle: 'gamma', lettre: 'γ', nom: 'Lipides', couleur: '#5fb8ff' },
   ];
 
-  global.IsleRegimes = { ALIMENTS, ESPECES, NUTRIMENTS, SOURCE: 'https://www.evrimaquickguide.com/playables/quick-facts-*' };
+  global.IsleRegimes = { ALIMENTS, ESPECES, NUTRIMENTS, regime, SOURCE: 'https://www.evrimaquickguide.com/playables/quick-facts-*' };
 })(window);

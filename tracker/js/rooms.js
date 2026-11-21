@@ -178,11 +178,22 @@
     const maintenant = Date.now();
     if (!force && maintenant - dernierEnvoi < INTERVALLE_ENVOI) return;
     dernierEnvoi = maintenant;
-    api(`/${profil.code}/pos`, { ...identite(), lat: p.lat, long: p.long, alt: p.alt == null ? null : p.alt, manuel: !!p.manuel, age: Math.max(0, maintenant - (p.t || maintenant)) });
+    api(`/${profil.code}/pos`, { ...identite(), lat: p.lat, long: p.long, alt: p.alt == null ? null : p.alt, manuel: !!p.manuel,
+      age: Math.max(0, maintenant - (p.t || maintenant)), vie: vieId() });
   }
   function publier(p) { derniere = p; envoyer(p, false); }
-  // « Nettoyer map » : mon trajet est vidé chez les amis aussi.
-  function nouvelleTrace() { if (profil.code && profil.partage) api(`/${profil.code}/pos`, { ...identite(), nouvelle_trace: true }); }
+  // Identifiant de ma vie en cours, joint à chaque position : quand il change, le serveur vide mon trajet chez les amis,
+  // même si le message de « Nettoyer map » s'est perdu ou a été fait hors de la room.
+  const vieId = () => (ctx && ctx.vieId ? ctx.vieId() : null);
+  // « Nettoyer map » : mon trajet est vidé chez les amis aussi (réessayé si le tunnel rate la requête).
+  async function nouvelleTrace() {
+    derniere = null;   // l'ancienne position n'est pas renvoyée en rejoignant la room
+    for (let essai = 1; essai <= 4 && profil.code && profil.partage; essai++) {
+      const r = await api(`/${profil.code}/pos`, { ...identite(), nouvelle_trace: true, vie: vieId() });
+      if (r.ok || (r.statut >= 400 && r.statut < 500)) return;
+      await attendre(1500 * essai);
+    }
+  }
   // Point mal lu supprimé à la main (clic droit) : retiré de mon trajet chez les amis aussi.
   function retirerPoint(p) { if (profil.code && profil.partage) api(`/${profil.code}/pos`, { ...identite(), retirer: true, lat: p.lat, long: p.long }); }
 

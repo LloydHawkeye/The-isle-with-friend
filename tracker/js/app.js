@@ -156,6 +156,7 @@
     }
     vie.croissance = m;
     rendreCroissance();
+    suivreRegime();
   }
 
   // ---------- Analyse d'une image ----------
@@ -222,12 +223,28 @@
   const REGIMES = window.IsleRegimes.ESPECES;
   const NOMS_REGIMES = { carnivore: 'Carnivore', herbivore: 'Herbivore', omnivore: 'Omnivore', piscivore: 'Piscivore' };
 
-  // Régime et aliments viennent uniquement de l'espèce choisie dans la liste.
+  // Régime et aliments viennent de l'espèce choisie dans la liste ; si l'espèce a des relevés à plusieurs croissances,
+  // on prend celui le plus proche de la croissance lue (IsleRegimes.regime).
+  const regimeActuel = () => window.IsleRegimes.regime(vie.espece, vie.croissance);
   function afficherRegime() {
-    const r = REGIMES[vie.espece];
+    const r = regimeActuel(), plusieurs = r && REGIMES[vie.espece].autresReleves;
     $('regimeLu').textContent = r
-      ? `${vie.espece} : ${NOMS_REGIMES[r.regime] || r.regime} · ${r.aliments.length} aliments`
+      ? `${vie.espece} : ${NOMS_REGIMES[r.regime] || r.regime} · ${r.aliments.length} aliments${plusieurs ? ` (liste relevée à ${pct(r.croissance)})` : ''}`
       : 'Régime : choisis ton espèce dans la liste.';
+  }
+
+  // Appelé quand la croissance change : si un autre relevé devient le plus proche, la carte est refiltrée.
+  let releveAffiche = null;
+  function suivreRegime() {
+    const r = regimeActuel();
+    if (r === releveAffiche) return;
+    releveAffiche = r;
+    afficherRegime();
+    rendreNutriments();
+    if (calques && r) {
+      calques.filtrerSurAliments(alimentsActifs(), true);
+      alerte(`Régime de ton ${vie.espece} : liste relevée à ${pct(r.croissance)} (la plus proche de ta croissance). Carte refiltrée.`, 'info');
+    }
   }
 
   function choisirEspece(esp) {
@@ -237,15 +254,16 @@
     rendreConditions();
     afficherRegime();
     rendreNutriments();
-    if (calques && REGIMES[esp]) calques.filtrerSurAliments(alimentsActifs(esp));
+    releveAffiche = regimeActuel();
+    if (calques && REGIMES[esp]) calques.filtrerSurAliments(alimentsActifs());
   }
 
   // ---------- Filtre α β γ (bas gauche de la carte) ----------
   // Chaque aliment de l'espèce remplit un nutriment : on n'affiche sur la carte que ceux des nutriments allumés.
   const NUTRIMENTS = window.IsleRegimes.NUTRIMENTS;
-  const alimentsActifs = esp => NUTRIMENTS.filter(n => reglages.nutriments[n.cle]).flatMap(n => REGIMES[esp][n.cle]);
+  const alimentsActifs = () => NUTRIMENTS.filter(n => reglages.nutriments[n.cle]).flatMap(n => regimeActuel()[n.cle]);
   function rendreNutriments() {
-    const r = REGIMES[vie.espece], boite = $('nutriments');
+    const r = regimeActuel(), boite = $('nutriments');
     boite.hidden = !r;
     if (!r) return;
     boite.replaceChildren(...NUTRIMENTS.map(n => {
@@ -263,7 +281,7 @@
         reglages.nutriments[n.cle] = !allume;
         sauver();
         rendreNutriments();
-        calques.filtrerSurAliments(alimentsActifs(vie.espece), true);
+        calques.filtrerSurAliments(alimentsActifs(), true);
       };
       return b;
     }));
@@ -440,6 +458,7 @@
     $('espece').value = vie.espece || '';
     afficherRegime();
     rendreNutriments();
+    releveAffiche = regimeActuel();   // filtres de la carte déjà sauvés pour ce relevé
     $('espece').onchange = () => choisirEspece($('espece').value);
 
     // Blocs du panneau pliables : un clic sur le titre replie ou déplie (gardé le temps de l'onglet).
@@ -461,7 +480,7 @@
       sauver(); rendreConditions();
     });
     $('btnCapture').onclick = () => (capture.actif ? capture.arreter() : capture.demarrer());
-    const recommencer = () => { IsleRooms.nouvelleTrace(); vie = nouvelleVie(); sauver(); precedent = null; tamponCroissance.length = 0; majCarte(false); rendrePosition(); rendreCroissance(); };
+    const recommencer = () => { vie = nouvelleVie(); IsleRooms.nouvelleTrace(); sauver(); precedent = null; tamponCroissance.length = 0; majCarte(false); rendrePosition(); rendreCroissance(); suivreRegime(); };
     $('btnResetPrime').onclick = () => { IslePrime.annulerCorrections(vie); sauver(); rendreConditions(); };
     $('btnVie').onclick = () => { if (confirm('Nettoyer la map ? Ton trajet, les zones visitées et les conditions Prime seront remis à zéro.')) recommencer(); };
     $('btnRecal').onclick = recalibrer;
@@ -518,7 +537,7 @@
     carte.onClicDroit = supprimerPoint;
     calques = IsleCalques.creer({ carte, couches, reglages, sauver });
     calques.rendre();
-    IsleRooms.init({ carte, versNorm, suivreMoi: reglerSuivre, retirerDeMonTrajet });
+    IsleRooms.init({ carte, versNorm, suivreMoi: reglerSuivre, retirerDeMonTrajet, vieId: () => vie.debut });
     majCarte(true);
     rendrePosition(); rendreCroissance(); statuts.rendreInconnus();
     setInterval(rendrePosition, 1000);

@@ -288,6 +288,9 @@ class Gestionnaire(BaseHTTPRequestHandler):
         id_, token = valide_hex(d.get('id'), 8, 32), valide_hex(d.get('token'), 32, 64)
         efface = d.get('efface') is True   # arrêt du partage : position et trajet disparaissent chez les autres
         nouvelle_trace = d.get('nouvelle_trace') is True   # nouvelle vie : on repart d'un trajet vide
+        # Identifiant de la vie en cours (« Nettoyer map » en crée une nouvelle), joint à chaque position : s'il change,
+        # le trajet est vidé même si le message nouvelle_trace s'est perdu (raté du tunnel, nettoyage hors de la room).
+        vie = nombre(d.get('vie'), 1e15)
         retirer = d.get('retirer') is True   # point mal lu supprimé à la main : on le retire du trajet (lat/long = le point)
         lat, long_ = nombre(d.get('lat'), MAX_COORD), nombre(d.get('long'), MAX_COORD)
         alt = nombre(d.get('alt'), 1e7) if d.get('alt') is not None else None
@@ -324,12 +327,18 @@ class Gestionnaire(BaseHTTPRequestHandler):
             if efface or nouvelle_trace:
                 if efface:
                     m['pos'] = None
+                if nouvelle_trace and vie is not None:
+                    m['vie'] = vie
                 vider_trace(m)
                 diffuser(room, 'maj', public(id_, m))
                 return self.repondre(204)
             if maintenant - m['dernier'] < 0.25:   # trop rapproché : ignoré sans erreur
                 return self.repondre(204)
             m['dernier'] = maintenant
+            if vie is not None:
+                if m.get('vie') is not None and m['vie'] != vie:
+                    vider_trace(m)
+                m['vie'] = vie
             m['pos'] = {'lat': lat, 'long': long_, 'alt': alt, 'manuel': bool(d.get('manuel'))}
             m['t_pos'] = maintenant - max(0, age) / 1000
             t = m['trace']
