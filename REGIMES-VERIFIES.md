@@ -22,7 +22,7 @@ La liste dépend aussi de la croissance : le Sanctuary Mushroom ne sert qu'aux p
 | Tyrannosaurus | 2026-11-18 | Identique au site. |
 | Diabloceratops | 2026-11-19 | Plus court que le site (sans Horned Melon, Sumac, Chanterelle, Crimson Apollan). Sanctuary Mushroom ajouté. |
 | Hypsilophodon | 2026-11-19 | Marigold en plus, sans Horned Melon, Sumac, Chanterelle. Sanctuary Mushroom ajouté. |
-| Kentrosaurus | 2026-11-19 | Le site oubliait Cashew et Pumpkin. Sanctuary Mushroom ajouté. |
+| Kentrosaurus | 2026-11-21 | Confirmé à 50 % de croissance. Remplace le relevé du 19/11 : Jackfruit, Fiddlehead, Trillium, Crimson Apollan, Papaya à la place de Variegated Orange, Agave, Sunchoke, Cashew, Pumpkin, Sanctuary Mushroom. |
 | Allosaurus | 2026-11-19 | Identique au site. |
 | Ceratosaurus | 2026-11-19 | Identique au site. |
 | Dilophosaurus | 2026-11-19 | Identique au site. |

@@ -49,12 +49,12 @@
       beta: ['Fireweed', 'Fiddlehead', 'Trillium', 'Crimson Apollan K-Trifolium'],
       gamma: ['Russula', 'Coconut', 'Papaya', 'Brazilnuts'],
       autres: ['Sanctuary Mushroom'] },
-    // Relevé dans le TAB du jeu le 2026-11-19 (le site oubliait Cashew et Pumpkin ; Sanctuary Mushroom sans nutriment).
+    // Relevé dans le TAB du jeu le 2026-11-21, confirmé à 50 % de croissance (remplace celui du 19/11, qui avait Variegated Orange, Agave,
+    // Sunchoke, Cashew, Pumpkin et Sanctuary Mushroom à la place de Jackfruit, Fiddlehead, Trillium, Crimson Apollan, Papaya).
     Kentrosaurus: { regime: 'herbivore',
-      alpha: ['Azure Apollan K-Trifolium', 'Mango', 'Variegated Orange', 'Marigold', 'Mountain Ash'],
-      beta: ['Fireweed', 'Agave', 'Sunchoke Flowers', 'Radish Flower'],
-      gamma: ['Russula', 'Coconut', 'Cashew', 'Pumpkin', 'Radish Root', 'Violet Apollan K-Trifolium'],
-      autres: ['Sanctuary Mushroom'] },
+      alpha: ['Mountain Ash', 'Marigold', 'Jackfruit', 'Azure Apollan K-Trifolium', 'Mango'],
+      beta: ['Radish Flower', 'Fireweed', 'Fiddlehead', 'Trillium', 'Crimson Apollan K-Trifolium'],
+      gamma: ['Radish Root', 'Violet Apollan K-Trifolium', 'Papaya', 'Russula', 'Coconut'] },
     Maiasaura: { regime: 'herbivore',
       alpha: ['Variegated Orange', 'Marigold', 'Mountain Ash', 'Red Currant', 'Azure Apollan K-Trifolium'],
       beta: ['Agave', 'Sunchoke Flowers', 'Radish Flower', 'Fireweed', 'Wild Potato Root', 'Crimson Apollan K-Trifolium'],
