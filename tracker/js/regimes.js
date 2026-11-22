@@ -30,7 +30,7 @@
 
 
   // Aliments préférés de chaque espèce, rangés par nutriment comme sur les fiches : alpha (glucides), beta (protéines), gamma (lipides).
-  // autres : listés sans nutriment (Tenontosaurus : le Horned Melon donne des spasmes ; Gallimimus : cajou « non classé »).
+  // autres : listés sans nutriment (Tenontosaurus : le Horned Melon donne des spasmes ; Sanctuary Mushroom des petits).
   const ESPECES = {
     // Herbivores
     // Relevé dans le TAB du jeu le 2026-11-19 (plus court que le site ; Sanctuary Mushroom sans nutriment).
@@ -93,11 +93,13 @@
       beta: ['Radish Flower', 'Bullfrog', 'Fireweed', 'Wild Potato Root', 'Crimson Apollan K-Trifolium'],
       gamma: ['Radish Root', 'Violet Apollan K-Trifolium', 'Wild Potato Vine'],
       autres: ['Sanctuary Mushroom'] },
+    // Relevé dans le TAB du jeu le 2026-11-22, petit (Sanctuary Mushroom présent) : sans Mountain Ash, Radish Flower, Fireweed,
+    // Radish Root ni Violet Apollan du site ; le Cashew y est un γ (le site le disait « non classé »).
     Gallimimus: { regime: 'omnivore',
-      alpha: ['Variegated Orange', 'Crab', 'Marigold', 'Mountain Ash', 'Banana', 'Jackfruit'],
-      beta: ['Agave', 'Bullfrog', 'Sunchoke Flowers', 'Radish Flower', 'Fireweed', 'Fiddlehead', 'Trillium', 'Crimson Apollan K-Trifolium'],
-      gamma: ['Pumpkin', 'Radish Root', 'Violet Apollan K-Trifolium', 'Papaya', 'Brazilnuts'],
-      autres: ['Cashew'] },
+      alpha: ['Variegated Orange', 'Crab', 'Marigold', 'Banana', 'Jackfruit'],
+      beta: ['Agave', 'Bullfrog', 'Sunchoke Flowers', 'Fiddlehead', 'Trillium', 'Crimson Apollan K-Trifolium'],
+      gamma: ['Cashew', 'Pumpkin', 'Papaya', 'Brazilnuts'],
+      autres: ['Sanctuary Mushroom'] },
     // Carnivores
     // Relevé dans le TAB du jeu le 2026-11-19 : identique au site.
     Allosaurus: { regime: 'carnivore',

@@ -6,7 +6,7 @@ Mettre à jour cette liste à chaque relevé.
 
 Attention : le TAB peut afficher une mauvaise liste (vu sur le Triceratops). Si un relevé paraît bizarre, refaire la capture plus tard ou après avoir rouvert le TAB.
 
-La liste dépend aussi de la croissance : le Sanctuary Mushroom ne sert qu'aux petits, et disparaît du régime passé un certain pourcentage. D'autres aliments changent aussi : le Kentrosaurus n'a pas la même liste à 25 % et à 50 % (5 aliments ajoutés, 6 retirés). Le tracker peut garder plusieurs relevés par dino, chacun avec sa croissance (`croissance` et `autresReleves` dans `regimes.js`). Il prend celui le plus proche de ta croissance lue dans le TAB, et refiltre la carte quand ça change. Pour un nouveau relevé, donner la croissance de la capture. À comparer avec une capture adulte : **Beipiaosaurus, Diabloceratops, Hypsilophodon** (listes plus courtes que sur le site).
+La liste dépend aussi de la croissance : le Sanctuary Mushroom ne sert qu'aux petits, et disparaît du régime passé un certain pourcentage. D'autres aliments changent aussi : le Kentrosaurus n'a pas la même liste à 25 % et à 50 % (5 aliments ajoutés, 6 retirés). Le tracker peut garder plusieurs relevés par dino, chacun avec sa croissance (`croissance` et `autresReleves` dans `regimes.js`). Il prend celui le plus proche de ta croissance lue dans le TAB, et refiltre la carte quand ça change. Pour un nouveau relevé, donner la croissance de la capture. À comparer avec une capture adulte : **Beipiaosaurus, Diabloceratops, Hypsilophodon, Gallimimus** (listes plus courtes que sur le site).
 
 ## Vérifiés dans le TAB
 
@@ -27,13 +27,14 @@ La liste dépend aussi de la croissance : le Sanctuary Mushroom ne sert qu'aux p
 | Ceratosaurus | 2026-11-19 | Identique au site. |
 | Dilophosaurus | 2026-11-19 | Identique au site. |
 | Pteranodon | 2026-11-19 | Identique au site. |
+| Gallimimus | 2026-11-22 | Relevé petit (Sanctuary Mushroom présent). Sans Mountain Ash, Radish Flower, Fireweed, Radish Root, Violet Apollan du site ; Cashew en γ. |
 | Tenontosaurus | 2026-11-20 | α, β, γ identiques au site. Haut de la liste non capturé : Horned Melon (sans nutriment) gardé d'après le site. |
 
 ## Encore d'après le site uniquement
 
 **Herbivores** : Dryosaurus, Maiasaura
 
-**Omnivores** : Gallimimus
+**Omnivores** : aucun
 
 **Carnivores** : Austroraptor, Deinosuchus, Herrerasaurus
 
