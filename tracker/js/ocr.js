@@ -37,8 +37,10 @@
   }
 
   // Cyan clair de l'onglet actif (~165,244,252) : ni le texte blanc, ni les fonds sombres.
-  // Tolérant aux filtres de couleur (ex. éclat dynamique RTX) qui font baisser le rouge.
-  const cyanOnglet = (d, i) => d[i] >= 40 && d[i] <= 210 && d[i + 1] >= 195 && d[i + 2] >= 195 && d[i + 2] - d[i] >= 30;
+  // Tolérant aux filtres de couleur (ex. éclat dynamique RTX) qui font baisser le rouge, et aux réglages qui le
+  // pâlissent : chez un ami l'onglet est à ~205,253,253, et la limite de 210 le faisait perdre au moindre écart
+  // de la capture (TAB lu seulement par moments). Le blanc du texte reste exclu par l'écart bleu - rouge.
+  const cyanOnglet = (d, i) => d[i] >= 40 && d[i] <= 225 && d[i + 1] >= 195 && d[i + 2] >= 195 && d[i + 2] - d[i] >= 30;
 
   // Retrouve l'onglet « STATUS REPORT » actif : un grand rectangle cyan plein en haut de l'image.
   // Les bordures du TAB ont la même couleur mais sont fines : elles échouent au test de hauteur.
