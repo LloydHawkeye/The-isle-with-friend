@@ -129,7 +129,10 @@ try {
     $pret = Attendre { try { [bool](Resolve-DnsName $hote -Server 1.1.1.1 -DnsOnly -QuickTimeout -ErrorAction Stop | Where-Object { $_.IPAddress }) } catch { $script:erreurPublique = $_.Exception.Message; $false } } 60
     if (-not $pret) { Write-Host "  derniere erreur : $script:erreurPublique" }
 
-    Set-Clipboard $lien
+    # Copie faite par un petit processus qui se termine aussitot. Avec Set-Clipboard ici, cette fenetre restait proprietaire
+    # du presse-papier pendant qu'elle attend Entree, sans jamais repondre a Windows : la copie suivante (le bouton
+    # "Copier le lien" du tracker) attendait alors ~5 s, Firefox fige pendant ce temps.
+    Start-Process "$PSHOME\powershell.exe" -ArgumentList '-NoProfile', '-Command', "Set-Clipboard -Value '$lien'" -WindowStyle Hidden -Wait
     Write-Host ''
     Write-Host '=============================================================='
     Write-Host ' PRET (100 %)'

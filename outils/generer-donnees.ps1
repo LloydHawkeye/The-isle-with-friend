@@ -14,6 +14,15 @@ $json = [IO.File]::ReadAllText("$Sources\GatewayMapLayers.json")
 Copy-Item -LiteralPath "$Sources\GatewayMap.webp" -Destination "$Cible\GatewayMap.webp" -Force
 Copy-Item -Path "$Sources\icones\*.png" -Destination "$Cible\icones" -Force
 
+# Apercu leger de la carte (1950 px, ~0,5 Mo) : chez un ami, il s'affiche en quelques secondes, puis la carte complete
+# (6,7 Mo) le remplace. Demande Python avec Pillow (pip install pillow).
+# Si la carte complete change de taille, mettre a jour CARTE (largeur, hauteur) dans tracker\js\app.js.
+$apercu = 'import sys; from PIL import Image; im = Image.open(sys.argv[1]); w = 1950; ' +
+    'im.resize((w, round(im.size[1] * w / im.size[0])), Image.LANCZOS).save(sys.argv[2], ''WEBP'', quality=70, method=6); ' +
+    'print(''carte complete'', im.size[0], ''x'', im.size[1])'
+& python -c $apercu "$Cible\GatewayMap.webp" "$Cible\GatewayMap-apercu.webp"
+if ($LASTEXITCODE -ne 0) { Write-Warning 'Apercu de la carte non genere : installe Pillow (pip install pillow) puis relance.' }
+
 # Icones regroupees en un seul .js (data URLs) : un seul fichier a recevoir quand un ami heberge,
 # au lieu de 35 petites requetes dont certaines echouaient (la carte affichait alors des points).
 $lignes = Get-ChildItem -LiteralPath "$Cible\icones" -Filter *.png | Sort-Object Name | ForEach-Object {

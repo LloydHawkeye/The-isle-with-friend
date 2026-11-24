@@ -312,6 +312,86 @@
   function charger(src) {
     return new Promise((ok, ko) => { const i = new Image(); i.onload = () => ok(i); i.onerror = () => ko(new Error(src)); i.src = src; });
   }
+  const attendre = ms => new Promise(ok => setTimeout(ok, ms));
+
+  // ---------- Carte : aperçu léger d'abord, carte complète ensuite ----------
+  // La carte complète (6,7 Mo) part de chez l'hôte vers chaque ami : avec une petite connexion, elle met une minute ou plus,
+  // et la page restait sur « Chargement de la carte… » sans rien dire. L'aperçu (1950 px, ~0,5 Mo, généré par
+  // outils\generer-donnees.ps1) s'affiche en quelques secondes ; la carte complète le remplace dès qu'elle est arrivée.
+  // largeur / hauteur : taille de la carte complète, pour étirer l'aperçu (corrigée toute seule si l'image change).
+  const CARTE = { complete: 'donnees/GatewayMap.webp', apercu: 'donnees/GatewayMap-apercu.webp', largeur: 7800, hauteur: 7817 };
+  const enMo = o => (o / 1e6).toLocaleString('fr-FR', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+
+  // Télécharge une image en suivant la progression (surProgression(reçus, total)).
+  // decoder : attendre aussi que l'image soit décodée (vérifie qu'elle n'est pas trop lourde pour ce navigateur). Le navigateur
+  // ne décode qu'une page affichée : dans un onglet en arrière-plan, cette attente dure jusqu'au retour sur l'onglet. On ne
+  // l'utilise donc que pour la carte complète, chargée en arrière-plan sans rien bloquer.
+  // En file:// (double-clic sur index.html), fetch n'est pas permis : chargement direct de l'image.
+  async function telechargerImage(src, surProgression, decoder) {
+    if (location.protocol === 'file:') return charger(src);
+    let blob;
+    try {
+      const r = await fetch(src);
+      if (!r.ok) { const err = new Error(`erreur ${r.status} chez l’hôte`); err.http = r.status; throw err; }
+      const total = Number(r.headers.get('Content-Length')) || 0;
+      if (r.body && r.body.getReader) {
+        const lecteur = r.body.getReader(), morceaux = [];
+        let recus = 0;
+        for (;;) {
+          const { done, value } = await lecteur.read();
+          if (done) break;
+          morceaux.push(value);
+          recus += value.length;
+          surProgression(recus, total);
+        }
+        if (total && recus < total) throw new Error('incomplet');
+        blob = new Blob(morceaux, { type: 'image/webp' });
+      } else blob = await r.blob();
+    } catch (e) {
+      throw e.http ? e : new Error('connexion coupée');
+    }
+    try {
+      const img = await charger(URL.createObjectURL(blob));   // adresse gardée : le navigateur peut avoir à redécoder l'image
+      if (decoder && img.decode) await img.decode();
+      return img;
+    } catch (e) {
+      const err = new Error('image impossible à décoder');
+      err.decodage = true;   // reçue en entier mais trop lourde pour ce navigateur : inutile de la retélécharger
+      throw err;
+    }
+  }
+
+  // Aperçu : 3 essais, sinon null (on attend alors la carte complète).
+  async function chargerApercu() {
+    for (let essai = 1; essai <= 3; essai++) {
+      try {
+        return await telechargerImage(CARTE.apercu, (recus, total) => {
+          $('chargement').textContent = `Chargement de la carte… ${total ? Math.floor(recus * 100 / total) + ' %' : enMo(recus) + ' Mo'}`;
+        });
+      } catch (e) {
+        if (e.http === 404) break;   // pas d'aperçu chez l'hôte (ancienne version) : inutile d'insister
+        if (essai < 3) { $('chargement').textContent = `Chargement de la carte… (${e.message}, nouvel essai)`; await attendre(2000 * essai); }
+      }
+    }
+    return null;
+  }
+
+  // Carte complète : progression affichée par afficher(texte), nouvel essai si le tunnel de l'hôte coupe le téléchargement.
+  async function chargerCarteComplete(afficher, decoder) {
+    for (let essai = 1; essai <= 8; essai++) {
+      try {
+        return await telechargerImage(CARTE.complete, (recus, total) => afficher(total
+          ? `Carte détaillée : ${Math.floor(recus * 100 / total)} % (${enMo(recus)} / ${enMo(total)} Mo)`
+          : `Carte détaillée : ${enMo(recus)} Mo reçus`), decoder);
+      } catch (e) {
+        if (e.decodage) throw e;
+        const attente = 5 * essai;
+        afficher(`Carte détaillée : ${e.message}, nouvel essai dans ${attente} s`);
+        await attendre(attente * 1000);
+      }
+    }
+    throw new Error('carte injoignable chez l’hôte (recharge la page pour réessayer)');
+  }
 
   function apprendreDepuis(ctx, w, h, valeurs) {
     const a = IsleOCR.localiser(ctx, w, h);
@@ -448,11 +528,11 @@
   async function init() {
     // Carte, icônes et données : fichiers locaux de tracker/donnees/ (usage personnel). Aucun appel réseau.
     couches = window.GATEWAY_COUCHES;
+    if (!couches) throw new Error('données de carte absentes (tracker/donnees). Lance outils\\telecharger-sources.ps1 puis outils\\generer-donnees.ps1.');
     // myislemap contient des entrées sans vraie position, rangées pile dans le coin de la carte (1000, 1003) : une Papaya et une
     // Wild Potato. On écarte tout point collé au bord, ce ne sont jamais de vraies ressources.
     const surCarte = p => p.left > 0.005 && p.left < 0.995 && p.top > 0.005 && p.top < 0.995;
     couches.resources = couches.resources.filter(r => surCarte(r.point));
-    if (!couches) throw new Error('données de carte absentes (tracker/donnees). Lance outils\\telecharger-sources.ps1 puis outils\\generer-donnees.ps1.');
     zones = IsleZones.preparer(couches);
     $('espece').append(...[''].concat(ESPECES).map(e => el('option', { value: e, textContent: e || '— choisir —' })));
     $('espece').value = vie.espece || '';
@@ -522,16 +602,30 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
     };
 
+    // L'aperçu de la carte se télécharge pendant l'apprentissage des chiffres (calcul local).
+    const apercu = chargerApercu();
     try { await apprendreReference(); } catch (e) { alerte('Données de référence absentes : lance outils\\generer-donnees.ps1, puis réapprends dans Réglages.', 'attention'); gabarits = gabarits || []; statuts.secours(); }
     statuts.rendreAppris();
 
-    const img = await charger('donnees/GatewayMap.webp');
+    // Pas d'aperçu (absent chez l'hôte, ou 3 échecs) : on attend directement la carte complète, progression à l'écran.
+    let img = await apercu;
+    const complete = !img;
+    if (complete) img = await chargerCarteComplete(t => { $('chargement').textContent = t; }, false);
     const cles = new Set(couches.resources.map(r => r.iconKey).concat(couches.icons.map(i => i.key)));
     const icones = new Map();
     // Icônes prises dans donnees/icones.js (un seul fichier) ; le .png séparé ne sert qu'en secours.
     const sourceIcone = k => (window.GATEWAY_ICONES || {})[k] || `donnees/icones/${k}.png`;
     await Promise.all([...cles].map(k => charger(sourceIcone(k)).then(i => icones.set(k, i), () => {})));
-    carte = new CarteGateway($('carte'), img, couches, icones);
+    carte = new CarteGateway($('carte'), img, couches, icones, CARTE);
+    if (complete) carte.changerImage(img);   // corrige la taille si la carte complète n'a pas celle de CARTE
+    else {
+      // Carte complète en arrière-plan, après l'aperçu (sinon les deux se partagent la connexion de l'hôte).
+      const etat = $('etatCarte');
+      etat.textContent = 'Carte détaillée : chargement…';
+      etat.hidden = false;
+      chargerCarteComplete(t => { etat.textContent = t; }, true).then(i => { carte.changerImage(i); etat.hidden = true; },
+        e => { etat.textContent = e.decodage ? 'Carte détaillée trop lourde pour ce navigateur : carte allégée gardée.' : 'Carte détaillée injoignable : carte allégée gardée (recharge la page pour réessayer).'; });
+    }
     carte.onDeplacementManuel = () => { if (reglages.suivre) reglerSuivre(false); IsleRooms.arreterSuivi(); };
     carte.onClic = panneauClic;
     carte.onClicDroit = supprimerPoint;

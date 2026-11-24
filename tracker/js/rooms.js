@@ -247,6 +247,8 @@
     if (dedans) {
       $('roomCodeAffiche').textContent = formater(profil.code);
       $('roomPartage').checked = profil.partage;
+      const lien = lienInvitation();
+      if ($('roomLien').textContent !== lien) { $('roomLien').href = lien; $('roomLien').textContent = lien; }
     }
     const maintenant = Date.now();
     const liste = [...membres.entries()].sort((a, b) => (a[0] === profil.id ? -1 : b[0] === profil.id ? 1 : a[1].nom.localeCompare(b[1].nom)));
@@ -300,8 +302,7 @@
 
   function lienInvitation() { return `${urlPublique || location.origin}${location.pathname}?room=${formater(profil.code)}`; }
 
-  // Copie synchrone pendant le clic (immédiate, même quand la capture du jeu occupe la page) ; l'API presse-papier
-  // asynchrone, parfois lente à aboutir, ne sert qu'en secours.
+  // Ancienne méthode de copie : seule possible en http:// sur le réseau local (pas d'API presse-papier hors HTTPS).
   function copierImmediat(texte) {
     const zone = el('textarea', { value: texte, readOnly: true });
     zone.style.cssText = 'position:fixed;left:-9999px;top:0;opacity:0';
@@ -312,12 +313,32 @@
     zone.remove();
     return ok;
   }
+  function selectionnerLien() {
+    const r = document.createRange(), s = getSelection();
+    r.selectNodeContents($('roomLien'));
+    s.removeAllRanges();
+    s.addRange(r);
+  }
+  // Windows fait attendre toute copie tant que le programme qui a copié en dernier n'a pas répondu (jusqu'à ~5 s), et
+  // Firefox reste figé pendant ce temps, avec l'API asynchrone comme avec execCommand. C'était le cas à chaque lancement :
+  // la console de Lancer rooms.bat copiait l'adresse puis attendait Entrée sans répondre (corrigé dans lancer-rooms.ps1).
+  // L'API asynchrone dit quand la copie est vraiment faite : au-delà de 0,7 s, on prévient (un autre programme peut le faire).
+  let copieEnCours = false;
   async function copier(texte, bouton) {
-    if (copierImmediat(texte)) bouton.textContent = 'Copié !';
-    else {
-      try { await navigator.clipboard.writeText(texte); bouton.textContent = 'Copié !'; }
-      catch (e) { prompt('Copie ce lien :', texte); }
-    }
+    if (copieEnCours) return;
+    copieEnCours = true;
+    const lente = setTimeout(() => {
+      $('roomCopie').textContent = 'Copie en attente : Windows attend que le programme qui a copié en dernier réponde (quelques secondes). '
+        + 'Pour éviter l’attente, glisse le lien ci-dessus dans Discord.';
+    }, 700);
+    let ok = false;
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      try { await navigator.clipboard.writeText(texte); ok = true; } catch (e) { ok = copierImmediat(texte); }
+    } else ok = copierImmediat(texte);
+    clearTimeout(lente);
+    copieEnCours = false;
+    if (ok) { bouton.textContent = 'Copié !'; $('roomCopie').textContent = ''; }
+    else { selectionnerLien(); $('roomCopie').textContent = 'Copie refusée par le navigateur : le lien est sélectionné, fais Ctrl+C.'; }
     setTimeout(() => { bouton.textContent = 'Copier le lien'; }, 1500);
   }
 
@@ -335,6 +356,8 @@
     $('roomCode').onkeydown = e => { if (e.key === 'Enter') $('btnRoomRejoindre').click(); };
     $('btnRoomQuitter').onclick = quitter;
     $('btnRoomCopier').onclick = e => copier(lienInvitation(), e.currentTarget);
+    // Le lien affiché se glisse dans Discord ; un clic le sélectionne (pour Ctrl+C) au lieu d'ouvrir un 2e tracker.
+    $('roomLien').onclick = e => { e.preventDefault(); selectionnerLien(); };
     $('roomPartage').onchange = () => {
       profil.partage = $('roomPartage').checked;
       sauver();

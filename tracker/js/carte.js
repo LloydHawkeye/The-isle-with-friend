@@ -26,14 +26,16 @@
   }
 
   class Carte {
-    constructor(canvas, image, couches, icones) {
+    // taille : dimensions de la carte complète. La carte peut d'abord s'afficher à partir d'un aperçu plus petit,
+    // étiré à cette taille : zoom, positions et calques restent les mêmes quand la carte complète le remplace.
+    constructor(canvas, image, couches, icones, taille) {
       this.cv = canvas;
       this.ctx = canvas.getContext('2d');
       this.img = image;
       this.couches = couches;
       this.icones = icones || new Map();
-      this.IW = image.naturalWidth;
-      this.IH = image.naturalHeight;
+      this.IW = taille ? taille.largeur : image.naturalWidth;
+      this.IH = taille ? taille.hauteur : image.naturalHeight;
       this.s = 0.1; this.ox = 0; this.oy = 0; this.dpr = 1;
       this.calques = { migration: true, patrol: true, sanctuary: true, noms: true, water: true, routes: true,
         trace: true, tracesAmis: true, animals: false, plants: false, earth: false };
@@ -61,6 +63,15 @@
     }
 
     visible(cat, cle) { return this.calques[cat] && this.filtres[cat + ':' + cle] !== false; }
+
+    // Remplace l'image (aperçu → carte complète) sans bouger la vue. Si la carte complète n'a pas la taille prévue,
+    // l'échelle est corrigée pour garder la même largeur affichée.
+    changerImage(image) {
+      const w = image.naturalWidth, h = image.naturalHeight;
+      if (w && h && (w !== this.IW || h !== this.IH)) { this.s *= this.IW / w; this.IW = w; this.IH = h; }
+      this.img = image;
+      this.sale = true;
+    }
 
     ajuster() {
       const r = this.cv.parentElement.getBoundingClientRect();

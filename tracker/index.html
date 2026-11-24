@@ -73,7 +73,11 @@
   #nutriments button.eteint b { color: #8aa0a8; }
   #clic { position: absolute; bottom: 54px; left: 10px; background: rgba(13, 27, 33, .85); padding: 5px 9px; border-radius: 6px; font-size: 12px; border: 1px solid var(--bord); font-variant-numeric: tabular-nums; }
   #clic:empty { display: none; }
-  #chargement { position: absolute; inset: 0; display: grid; place-items: center; background: var(--fond); color: var(--doux); z-index: 10; }
+  #chargement { position: absolute; inset: 0; display: grid; place-items: center; background: var(--fond); color: var(--doux); z-index: 10; padding: 0 20px; text-align: center; }
+  /* Avancement de la carte complète, pendant que l'aperçu léger est affiché. */
+  #etatCarte { position: absolute; top: 10px; left: 10px; max-width: calc(100% - 200px); background: rgba(13, 27, 33, .85); padding: 5px 9px; border-radius: 6px; font-size: 12px; border: 1px solid var(--bord); color: var(--doux); font-variant-numeric: tabular-nums; }
+  #roomLien { display: block; margin-top: 4px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--cyan); }
+  #roomCopie:empty { display: none; }
   pre#debug { font-size: 11px; color: var(--doux); white-space: pre-wrap; margin: 6px 0 0; }
   #diagImages canvas { display: block; max-width: 100%; margin-top: 4px; background: #000; border: 1px solid var(--bord); }
   .saisie { display: flex; gap: 6px; margin-top: 8px; }
@@ -155,6 +159,8 @@
     </div>
     <div id="roomDedans" hidden>
       <div>Code : <strong id="roomCodeAffiche"></strong> <button id="btnRoomCopier">Copier le lien</button></div>
+      <a id="roomLien" class="petit" title="Glisse ce lien dans Discord : il y arrive sans passer par le presse-papier"></a>
+      <div class="petit" id="roomCopie" style="color:var(--orange)"></div>
       <label class="petit"><input type="checkbox" id="roomPartage" checked> Partager ma position</label>
       <ul id="roomMembres"></ul>
       <button id="btnRoomQuitter">Quitter la room</button>
@@ -228,9 +234,42 @@
     <button id="btnCentrer">Centrer</button>
   </div>
   <div id="clic"></div>
+  <div id="etatCarte" hidden></div>
   <div id="chargement">Chargement de la carte…</div>
 </main>
 
+<script>
+  // La page restait bloquée sur « Chargement de la carte… » sans rien dire quand quelque chose ratait au démarrage.
+  // Désormais l'écran dit ce qui se passe (une capture d'écran suffit pour comprendre) :
+  // - un fichier du tracker qui n'arrive pas (tunnel de l'hôte, bloqueur de pub, antivirus) : on le nomme, et on
+  //   recharge la page (2 fois au plus en 2 minutes) ;
+  // - une erreur JavaScript avant l'affichage de la carte : message et fichier affichés ;
+  // - toujours rien au bout de 40 s : on le signale.
+  addEventListener('error', function (e) {
+    var s = e.target, c = document.getElementById('chargement');
+    if (s && s.tagName !== 'SCRIPT' && e.message && c && !c.hidden && !window.__rechargement && !window.__erreurDemarrage) {
+      window.__erreurDemarrage = true;
+      c.textContent = 'Le tracker n’a pas pu démarrer : ' + e.message + ' (' + String(e.filename || '?').split('/').pop() + ', ligne ' + e.lineno + ').';
+      return;
+    }
+    if (!s || s.tagName !== 'SCRIPT' || window.__rechargement) return;
+    window.__rechargement = true;
+    var nom = (s.getAttribute('src') || '?').split('?')[0], cle = 'isleplus.rechargements', n = 9;
+    try {
+      var r = JSON.parse(sessionStorage.getItem(cle) || '[]').filter(function (t) { return Date.now() - t < 120000; });
+      n = r.length; r.push(Date.now()); sessionStorage.setItem(cle, JSON.stringify(r));
+    } catch (x) { /* stockage indisponible : pas de rechargement automatique */ }
+    document.getElementById('chargement').textContent = n < 2
+      ? 'Un fichier du tracker n’est pas arrivé (' + nom + ') : nouvel essai…'
+      : 'Un fichier du tracker n’arrive pas (' + nom + '). Vérifie que l’hôte a toujours son tracker lancé, puis recharge la page.';
+    if (n < 2) setTimeout(function () { location.reload(); }, 2000);
+  }, true);
+  setTimeout(function () {
+    var c = document.getElementById('chargement');
+    if (c && !c.hidden && c.textContent === 'Chargement de la carte…') c.textContent = 'Toujours rien après 40 s : un fichier du tracker '
+      + 'n’arrive pas (connexion de l’hôte, antivirus ou bloqueur de pub ?). Si rien ne bouge, envoie une capture de cet écran.';
+  }, 40000);
+</script>
 <script src="donnees/gateway-couches.js"></script>
 <script src="donnees/icones.js"></script>
 <script src="reference/tab-1080p.js"></script>

@@ -29,12 +29,14 @@ powershell -ExecutionPolicy Bypass -File outils\telecharger-sources.ps1
 powershell -ExecutionPolicy Bypass -File outils\generer-donnees.ps1
 ```
 
+L'aperçu léger de la carte (`GatewayMap-apercu.webp`, affiché chez les amis le temps que la carte complète arrive) demande Pillow : `pip install pillow`.
+
 ## Utilisation
 
 Un seul membre du groupe (l'hôte) lance le serveur :
 
 1. Double-clic sur **`Lancer rooms.bat`**. Il démarre le tunnel Internet et le serveur, ouvre le tracker sur ton PC (`localhost`) et copie l'adresse publique à partager. Chaque lancement est une nouvelle session : seuls ton pseudo et ta couleur sont retenus.
-2. Dans le tracker, choisir un pseudo et une couleur, **Créer une room**, **Copier le lien**, puis l'envoyer aux amis. Ils le rejoignent avec leur propre pseudo.
+2. Dans le tracker, choisir un pseudo et une couleur, **Créer une room**, **Copier le lien** (ou glisser le lien affiché dans Discord), puis l'envoyer aux amis. Ils le rejoignent avec leur propre pseudo.
 3. Pour tout arrêter : **Entrée** dans la fenêtre noire. **`Arreter rooms.bat`** coupe tout si la fenêtre a été fermée par la croix.
 
 Chaque lancement donne une nouvelle adresse et une nouvelle room. Détails et notes de sécurité : [tracker/ROOMS.md](tracker/ROOMS.md).

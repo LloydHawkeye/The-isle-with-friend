@@ -11,6 +11,7 @@ Usage : python outils\\serveur-rooms.py [--port 8765] [--ouvert]
              ce qui convient à un tunnel (cloudflared, ngrok…) lancé sur la même machine.
 """
 import argparse
+import gzip
 import json
 import math
 import re
@@ -37,6 +38,10 @@ PAS_TRACE = 250
 
 TYPES = {'.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8',
          '.json': 'application/json', '.webp': 'image/webp', '.png': 'image/png', '.jpg': 'image/jpeg', '.svg': 'image/svg+xml'}
+# Fichiers texte envoyés compressés (gzip) quand le navigateur ou le tunnel l'accepte (Cloudflare le demande toujours) :
+# ~1,1 Mo de scripts et de données ramenés à ~0,4 Mo par ami sur la connexion de l'hôte. Les images sont déjà compressées.
+COMPRESSER = {'.html', '.js', '.css', '.json', '.svg'}
+compresses = {}   # fichier -> (empreinte, octets gzip) : compressé une fois, tant que le fichier ne change pas
 
 URL_PUBLIQUE = None   # adresse du tunnel (option --public-url), utilisée pour le lien d'invitation
 verrou = threading.RLock()
@@ -145,7 +150,7 @@ class Gestionnaire(BaseHTTPRequestHandler):
             a = (self.headers.get('CF-Connecting-IP') or self.headers.get('X-Forwarded-For') or a).split(',')[0].strip()
         return a
 
-    def repondre(self, statut, corps=None, type_='application/json', cache='no-store', etag=None):
+    def repondre(self, statut, corps=None, type_='application/json', cache='no-store', etag=None, entetes=None):
         octets = b'' if corps is None else (corps if isinstance(corps, bytes) else json.dumps(corps).encode())
         self.send_response(statut)
         self.send_header('Content-Type', type_)
@@ -153,6 +158,8 @@ class Gestionnaire(BaseHTTPRequestHandler):
         self.send_header('Cache-Control', cache)
         if etag:
             self.send_header('ETag', etag)
+        for nom, valeur in (entetes or {}).items():
+            self.send_header(nom, valeur)
         self.send_header('X-Content-Type-Options', 'nosniff')
         self.end_headers()
         if self.command != 'HEAD':
@@ -244,14 +251,29 @@ class Gestionnaire(BaseHTTPRequestHandler):
         # Un fichier modifié change d'empreinte, donc une mise à jour est toujours vue après relance.
         st = fichier.stat()
         empreinte = f'"{st.st_mtime_ns:x}-{st.st_size:x}"'
+        texte = fichier.suffix.lower() in COMPRESSER
+        gz = texte and 'gzip' in (self.headers.get('Accept-Encoding') or '').lower()
+        if gz:
+            empreinte = empreinte[:-1] + '-gz"'   # version compressée : son empreinte à elle
+        entetes = {'Vary': 'Accept-Encoding'} if texte else {}
         if empreinte in (self.headers.get('If-None-Match') or ''):
             self.send_response(304)
             self.send_header('ETag', empreinte)
             self.send_header('Cache-Control', 'no-cache')
+            for nom, valeur in entetes.items():
+                self.send_header(nom, valeur)
             self.end_headers()
             return
-        self.repondre(200, fichier.read_bytes(), TYPES.get(fichier.suffix.lower(), 'application/octet-stream'),
-                      cache='no-cache', etag=empreinte)
+        if gz:
+            deja = compresses.get(fichier)
+            if not deja or deja[0] != empreinte:
+                deja = compresses[fichier] = (empreinte, gzip.compress(fichier.read_bytes(), compresslevel=6))
+            corps = deja[1]
+            entetes['Content-Encoding'] = 'gzip'
+        else:
+            corps = fichier.read_bytes()
+        self.repondre(200, corps, TYPES.get(fichier.suffix.lower(), 'application/octet-stream'),
+                      cache='no-cache', etag=empreinte, entetes=entetes)
 
     def creer(self):
         if self.lire_json() is None:
