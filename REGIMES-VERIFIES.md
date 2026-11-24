@@ -29,7 +29,7 @@ La liste dépend aussi de la croissance : le Sanctuary Mushroom ne sert qu'aux p
 | Pteranodon | 2026-11-19 | Identique au site. |
 | Gallimimus | 2026-11-22 | Relevé petit (Sanctuary Mushroom présent). Sans Mountain Ash, Radish Flower, Fireweed, Radish Root, Violet Apollan du site ; Cashew en γ. |
 | Tenontosaurus | 2026-11-20 | α, β, γ identiques au site. Haut de la liste non capturé : Horned Melon (sans nutriment) gardé d'après le site. |
-| Oviraptor | 2026-11-24 | Sorti officiellement. Relevé sans Sanctuary Mushroom (pas petit). Par rapport au relevé petit du Hordetest (20/11) : Banana, Jackfruit, Fiddlehead, Trillium, Crimson Apollan, Papaya, Brazilnuts à la place de Variegated Orange, Mountain Ash, Agave, Sunchoke, Radish Flower, Cashew, Pumpkin, Radish Root, Violet Apollan, Sanctuary Mushroom : le même changement que le Kentrosaurus entre 25 % et 50 %. |
+| Oviraptor | 2026-11-24 | Sorti officiellement. Liste principale relevée à 69 % (confirmée en partie par un ami à 75 %). Un relevé plus petit du même jour, croissance non notée, avait 7 aliments de moins (voir « Oviraptor, relevé plus petit » plus bas). Le relevé petit du Hordetest (20/11) diffère encore plus : même changement que le Kentrosaurus entre 25 % et 50 %. |
 
 ## Encore d'après le site uniquement
 
@@ -42,6 +42,18 @@ La liste dépend aussi de la croissance : le Sanctuary Mushroom ne sert qu'aux p
 ## Pas dans le tracker
 
 Espèces encore en Hordetest ou « coming soon » sur le site : Baryonyx.
+
+### En attente (croissance à connaître)
+
+**Oviraptor, relevé plus petit**, le 2026-11-24 sur la version officielle (sans Sanctuary Mushroom). Mêmes aliments que la liste à 69 %, sans Horned Melon, Mountain Ash, Sumac, Chanterelle, Radish Flower, Radish Root ni Violet Apollan. Dès que sa croissance est connue, l'ajouter à l'Oviraptor en `autresReleves` :
+
+```js
+{ croissance: 0.5,   // à remplacer par la croissance de la capture
+  alpha: ['Boar', 'Crab', 'Herrerasaurus', 'Pachycephalosaurus', 'Ceratosaurus', 'Azure Apollan K-Trifolium', 'Schooling Fish',
+    'Mango', 'Marigold', 'Banana', 'Jackfruit'],
+  beta: ['Bullfrog', 'Compsognathus', 'Deer', 'Rabbit', 'Fireweed', 'Fiddlehead', 'Trillium', 'Crimson Apollan K-Trifolium'],
+  gamma: ['Psittacosaurus', 'Gallimimus', 'Maiasaura', 'Russula', 'Coconut', 'Papaya', 'Brazilnuts'] },
+```
 
 ### En attente (relevés sur le Hordetest)
 

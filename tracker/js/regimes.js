@@ -100,13 +100,16 @@
       beta: ['Agave', 'Bullfrog', 'Sunchoke Flowers', 'Fiddlehead', 'Trillium', 'Crimson Apollan K-Trifolium'],
       gamma: ['Cashew', 'Pumpkin', 'Papaya', 'Brazilnuts'],
       autres: ['Sanctuary Mushroom'] },
-    // Relevé dans le TAB du jeu le 2026-11-24, à sa sortie officielle (sans Sanctuary Mushroom : pas petit). Le relevé fait petit
-    // sur le Hordetest le 2026-11-20 avait 10 aliments différents, comme le Kentrosaurus à 25 % (voir REGIMES-VERIFIES.md).
-    Oviraptor: { regime: 'omnivore',
-      alpha: ['Boar', 'Crab', 'Herrerasaurus', 'Pachycephalosaurus', 'Ceratosaurus', 'Azure Apollan K-Trifolium', 'Schooling Fish',
-        'Mango', 'Marigold', 'Banana', 'Jackfruit'],
-      beta: ['Bullfrog', 'Compsognathus', 'Deer', 'Rabbit', 'Fireweed', 'Fiddlehead', 'Trillium', 'Crimson Apollan K-Trifolium'],
-      gamma: ['Psittacosaurus', 'Gallimimus', 'Maiasaura', 'Russula', 'Coconut', 'Papaya', 'Brazilnuts'] },
+    // Relevé dans le TAB du jeu le 2026-11-24 à 69 % (version officielle). Un relevé plus petit du même jour, croissance non notée,
+    // n'avait pas Horned Melon, Mountain Ash, Sumac, Chanterelle, Radish Flower, Radish Root ni Violet Apollan
+    // (voir REGIMES-VERIFIES.md, à ajouter en autresReleves quand sa croissance sera connue).
+    Oviraptor: { regime: 'omnivore', croissance: 0.69,
+      alpha: ['Boar', 'Crab', 'Herrerasaurus', 'Pachycephalosaurus', 'Ceratosaurus', 'Horned Melon', 'Schooling Fish',
+        'Azure Apollan K-Trifolium', 'Mango', 'Mountain Ash', 'Marigold', 'Banana', 'Jackfruit'],
+      beta: ['Bullfrog', 'Compsognathus', 'Deer', 'Rabbit', 'Sumac', 'Chanterelle Mushroom', 'Crimson Apollan K-Trifolium',
+        'Fireweed', 'Radish Flower', 'Fiddlehead', 'Trillium'],
+      gamma: ['Psittacosaurus', 'Gallimimus', 'Maiasaura', 'Russula', 'Coconut', 'Radish Root', 'Violet Apollan K-Trifolium',
+        'Papaya', 'Brazilnuts'] },
     // Carnivores
     // Relevé dans le TAB du jeu le 2026-11-19 : identique au site.
     Allosaurus: { regime: 'carnivore',
