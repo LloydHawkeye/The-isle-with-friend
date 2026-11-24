@@ -542,7 +542,8 @@
     $('espece').onchange = () => choisirEspece($('espece').value);
 
     // Blocs du panneau pliables : un clic sur le titre replie ou déplie (gardé le temps de l'onglet).
-    const plies = new Set(session.lire('plies', []));
+    // Nouvel onglet : le bloc Position est replié (la position se voit sur la carte).
+    const plies = new Set(session.lire('plies', ['Position']));
     for (const bloc of document.querySelectorAll('aside > section')) {
       const titre = bloc.querySelector('h2'), cle = titre.firstChild.textContent.trim();
       bloc.classList.toggle('replie', plies.has(cle));
