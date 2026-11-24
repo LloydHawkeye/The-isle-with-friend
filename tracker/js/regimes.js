@@ -16,7 +16,7 @@
     'Tenontosaurus': A(null), 'Herrerasaurus': A(null), 'Ceratosaurus': A(null), 'Diabloceratops': A(null), 'Carnotaurus': A(null),
     'Hypsilophodon': A(null), 'Maiasaura': A(null), 'Pachycephalosaurus': A(null), 'Stegosaurus': A(null), 'Triceratops': A(null),
     'Troodon': A(null), 'Tyrannosaurus': A(null), 'Beipiaosaurus': A(null), 'Omniraptor': A(null), 'Pteranodon': A(null),
-    'Dilophosaurus': A(null), 'Allosaurus': A(null), 'Kentrosaurus': A(null), 'Austroraptor': A(null),
+    'Dilophosaurus': A(null), 'Allosaurus': A(null), 'Kentrosaurus': A(null), 'Austroraptor': A(null), 'Oviraptor': A(null),
     // Plantes
     'Horned Melon': P('melon'), 'Azure Apollan K-Trifolium': P('azureapol'), 'Crimson Apollan K-Trifolium': P('crimapol'),
     'Violet Apollan K-Trifolium': P('violetapol'), 'Mango': P('mango'), 'Mountain Ash': P('ash'), 'Sumac': P('sumac'),
@@ -100,6 +100,13 @@
       beta: ['Agave', 'Bullfrog', 'Sunchoke Flowers', 'Fiddlehead', 'Trillium', 'Crimson Apollan K-Trifolium'],
       gamma: ['Cashew', 'Pumpkin', 'Papaya', 'Brazilnuts'],
       autres: ['Sanctuary Mushroom'] },
+    // Relevé dans le TAB du jeu le 2026-11-24, à sa sortie officielle (sans Sanctuary Mushroom : pas petit). Le relevé fait petit
+    // sur le Hordetest le 2026-11-20 avait 10 aliments différents, comme le Kentrosaurus à 25 % (voir REGIMES-VERIFIES.md).
+    Oviraptor: { regime: 'omnivore',
+      alpha: ['Boar', 'Crab', 'Herrerasaurus', 'Pachycephalosaurus', 'Ceratosaurus', 'Azure Apollan K-Trifolium', 'Schooling Fish',
+        'Mango', 'Marigold', 'Banana', 'Jackfruit'],
+      beta: ['Bullfrog', 'Compsognathus', 'Deer', 'Rabbit', 'Fireweed', 'Fiddlehead', 'Trillium', 'Crimson Apollan K-Trifolium'],
+      gamma: ['Psittacosaurus', 'Gallimimus', 'Maiasaura', 'Russula', 'Coconut', 'Papaya', 'Brazilnuts'] },
     // Carnivores
     // Relevé dans le TAB du jeu le 2026-11-19 : identique au site.
     Allosaurus: { regime: 'carnivore',

@@ -6,7 +6,7 @@ Mettre à jour cette liste à chaque relevé.
 
 Attention : le TAB peut afficher une mauvaise liste (vu sur le Triceratops). Si un relevé paraît bizarre, refaire la capture plus tard ou après avoir rouvert le TAB.
 
-La liste dépend aussi de la croissance : le Sanctuary Mushroom ne sert qu'aux petits, et disparaît du régime passé un certain pourcentage. D'autres aliments changent aussi : le Kentrosaurus n'a pas la même liste à 25 % et à 50 % (5 aliments ajoutés, 6 retirés). Le tracker peut garder plusieurs relevés par dino, chacun avec sa croissance (`croissance` et `autresReleves` dans `regimes.js`). Il prend celui le plus proche de ta croissance lue dans le TAB, et refiltre la carte quand ça change. Pour un nouveau relevé, donner la croissance de la capture. À comparer avec une capture adulte : **Beipiaosaurus, Diabloceratops, Hypsilophodon, Gallimimus** (listes plus courtes que sur le site).
+La liste dépend aussi de la croissance : le Sanctuary Mushroom ne sert qu'aux petits, et disparaît du régime passé un certain pourcentage. D'autres aliments changent aussi : le Kentrosaurus n'a pas la même liste à 25 % et à 50 % (5 aliments ajoutés, 6 retirés). Le tracker peut garder plusieurs relevés par dino, chacun avec sa croissance (`croissance` et `autresReleves` dans `regimes.js`). Il prend celui le plus proche de ta croissance lue dans le TAB, et refiltre la carte quand ça change. Pour un nouveau relevé, donner la croissance de la capture. À comparer avec une capture adulte : **Beipiaosaurus, Diabloceratops, Hypsilophodon, Gallimimus** (listes plus courtes que sur le site). À refaire petit sur la version officielle : **Oviraptor** (son seul relevé petit vient du Hordetest, voir plus bas).
 
 ## Vérifiés dans le TAB
 
@@ -29,6 +29,7 @@ La liste dépend aussi de la croissance : le Sanctuary Mushroom ne sert qu'aux p
 | Pteranodon | 2026-11-19 | Identique au site. |
 | Gallimimus | 2026-11-22 | Relevé petit (Sanctuary Mushroom présent). Sans Mountain Ash, Radish Flower, Fireweed, Radish Root, Violet Apollan du site ; Cashew en γ. |
 | Tenontosaurus | 2026-11-20 | α, β, γ identiques au site. Haut de la liste non capturé : Horned Melon (sans nutriment) gardé d'après le site. |
+| Oviraptor | 2026-11-24 | Sorti officiellement. Relevé sans Sanctuary Mushroom (pas petit). Par rapport au relevé petit du Hordetest (20/11) : Banana, Jackfruit, Fiddlehead, Trillium, Crimson Apollan, Papaya, Brazilnuts à la place de Variegated Orange, Mountain Ash, Agave, Sunchoke, Radish Flower, Cashew, Pumpkin, Radish Root, Violet Apollan, Sanctuary Mushroom : le même changement que le Kentrosaurus entre 25 % et 50 %. |
 
 ## Encore d'après le site uniquement
 
@@ -40,16 +41,16 @@ La liste dépend aussi de la croissance : le Sanctuary Mushroom ne sert qu'aux p
 
 ## Pas dans le tracker
 
-Espèces encore en Hordetest ou « coming soon » sur le site : Baryonyx, Oviraptor.
+Espèces encore en Hordetest ou « coming soon » sur le site : Baryonyx.
 
 ### En attente (relevés sur le Hordetest)
 
 À n'intégrer dans `tracker/js/regimes.js` que quand l'espèce arrive dans Evrima stable, et après avoir revérifié le TAB à ce moment-là.
 
-**Oviraptor**, relevé le 2026-11-20 (omnivore) :
+**Oviraptor petit**, relevé sur le Hordetest le 2026-11-20 (Sanctuary Mushroom présent). L'Oviraptor est sorti le 2026-11-24 et son relevé de la version officielle, fait plus grand, est dans `regimes.js`. Si un relevé petit sur la version officielle redonne cette liste, l'ajouter à l'Oviraptor en `autresReleves`, avec la croissance des deux captures (champ `croissance`) :
 
 ```js
-Oviraptor: { regime: 'omnivore',
+{ croissance: 0.25,   // à remplacer par la croissance de la capture
   alpha: ['Boar', 'Crab', 'Herrerasaurus', 'Pachycephalosaurus', 'Ceratosaurus', 'Azure Apollan K-Trifolium', 'Schooling Fish',
     'Mango', 'Variegated Orange', 'Marigold', 'Mountain Ash'],
   beta: ['Bullfrog', 'Compsognathus', 'Deer', 'Rabbit', 'Fireweed', 'Agave', 'Sunchoke Flowers', 'Radish Flower'],
@@ -57,8 +58,6 @@ Oviraptor: { regime: 'omnivore',
     'Violet Apollan K-Trifolium'],
   autres: ['Sanctuary Mushroom'] },
 ```
-
-Il faudra aussi ajouter `'Oviraptor': A(null)` dans `ALIMENTS` (comme proie, si d'autres dinos le mangent).
 
 **Baryonyx**, relevé le 2026-11-20 (carnivore) :
 
