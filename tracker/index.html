@@ -80,6 +80,9 @@
   #roomCopie:empty { display: none; }
   pre#debug { font-size: 11px; color: var(--doux); white-space: pre-wrap; margin: 6px 0 0; }
   #diagImages canvas { display: block; max-width: 100%; margin-top: 4px; background: #000; border: 1px solid var(--bord); }
+  #apercuTab { display: block; width: 100%; min-height: 40px; margin: 6px 0 4px; background: #000; border: 1px solid var(--bord); cursor: crosshair; }
+  #calibMessage:empty { display: none; }
+  #etatTab.attente { cursor: pointer; }
   .saisie { display: flex; gap: 6px; margin-top: 8px; }
   .saisie input { flex: 1; min-width: 0; }
   #calques > label, #calques summary label { display: inline; }
@@ -220,6 +223,15 @@
       <div class="petit">Fenêtre partagée et TAB ouvert : clique sur ta position en jeu, colle-la ici et valide.</div>
       <input type="text" id="calCoords" placeholder="-15,103.278, 90,013.869, 31,482.91">
       <div style="margin-top:6px"><button id="btnRecal">Apprendre</button> <button id="btnReinit">Gabarits d'origine</button></div>
+    </details>
+    <details style="margin-top:6px" id="calibTab">
+      <summary>TAB ouvert mais pas reconnu ? Montrer l'onglet</summary>
+      <div class="petit">Fenêtre du jeu partagée et TAB ouvert : clique sur l'onglet <b>STATUS REPORT</b> dans l'image. Le tracker apprend sa couleur et la largeur de son texte (couleur d'interface, filtre NVIDIA, autre langue). C'est gardé dans ce navigateur, en plus de la détection automatique.</div>
+      <canvas id="apercuTab" title="Clique sur l'onglet STATUS REPORT"></canvas>
+      <div class="petit" id="calibEtat"></div>
+      <div class="petit" id="calibMessage" style="color:var(--orange)"></div>
+      <div class="petit" id="calibAppris"></div>
+      <button id="btnOublierOnglet" class="petit">Oublier l'onglet appris</button>
     </details>
     <details style="margin-top:6px" id="diag"><summary>Diagnostic de lecture</summary><pre id="debug">Partage la fenêtre et ouvre le TAB.</pre><div id="diagImages"></div></details>
   </section>

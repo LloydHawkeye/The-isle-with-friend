@@ -35,10 +35,10 @@
     ctx.drawImage(img, dx, dy, w, h);
     return ctx;
   }
-  function verifier(nom, ctx, gab) {
+  function verifier(nom, ctx, gab, verite = VERITE) {
     const r = IsleOCR.analyser(ctx, ctx.canvas.width, ctx.canvas.height, gab);
-    const justes = ['lat', 'long', 'alt'].filter(k => r[k] && r[k].texte === VERITE[k]).length;
-    log(`${nom} (${r.ms.toFixed(1)} ms) ancre=${r.ancre ? `s=${r.ancre.s.toFixed(3)} boite=${JSON.stringify(r.ancre.boite)}` : 'AUCUNE'} `
+    const justes = ['lat', 'long', 'alt'].filter(k => r[k] && r[k].texte === verite[k]).length;
+    log(`${nom} (${r.ms.toFixed(1)} ms) ancre=${r.ancre ? `s=${r.ancre.s.toFixed(3)} couleur=${r.ancre.couleur} boite=${JSON.stringify(r.ancre.boite)}` : 'AUCUNE'} `
       + ['lat', 'long', 'alt'].map(k => `${k}=${r[k] ? r[k].texte : '∅'}`).join(' ')
       + ` croissance=${r.croissance == null ? '∅' : (r.croissance * 100).toFixed(1)}% statuts=${r.statuts ? r.statuts.length : 0} => ${justes}/3`);
     return r;
@@ -91,6 +91,37 @@
       if (i === j) memeMax = Math.max(memeMax, d); else diffMin = Math.min(diffMin, d);
     }
     log(`statuts : meme statut max=${memeMax.toFixed(4)} ; differents min=${diffMin.toFixed(4)}`);
+
+    // Captures réelles avec d'autres réglages d'interface ou d'affichage (relevées en jeu le 2026-11-27) : l'onglet est reconnu
+    // à sa forme, quelle que soit sa couleur. La 5 (interface terne) n'était pas trouvée par l'ancien lecteur (cyan seulement).
+    const REELLES = [
+      ['3.webp', 'onglet cyan pale, fond opaque', { lat: '300,767', long: '129,508.75', alt: '20,794.486' }],
+      ['4.webp', 'meme reglage, autre moment', { lat: '300,767', long: '129,508.75', alt: '20,794.486' }],
+      ['5.webp', 'interface terne, 1867x1072', { lat: '-256,347.327', long: '387,282.975', alt: '39,041.529' }],
+      ['6.webp', 'TAB transparent sur decor de jour, 1913x1076', { lat: '294,527.708', long: '165,788.825', alt: '21,002.439' }],
+    ];
+    for (const [fichier, nom, verite] of REELLES) {
+      const im = await charger('../../travail/captures/' + fichier);
+      verifier(`reelle ${fichier} (${nom})`, contexte(im), gab, verite);
+    }
+    // Interface d'une autre couleur (réglage du jeu) : rouge et vert, obtenus en tournant la teinte de toute la capture 2.
+    for (const [nom, filtre] of [['rouge', 'hue-rotate(170deg)'], ['vert', 'hue-rotate(-60deg)'], ['noir et blanc', 'grayscale(1)']]) {
+      const t = contexte(imgs[1]); t.filter = filtre; t.drawImage(imgs[1], 0, 0); t.filter = 'none';
+      verifier(`capture 2 interface ${nom}`, t, gab);
+    }
+
+    // Dépannage (Réglages) : interface grise, non reconnue automatiquement ; l'onglet est montré par un clic, puis oublié.
+    const gris = contexte(imgs[1]); gris.filter = 'grayscale(1) brightness(0.58)'; gris.drawImage(imgs[1], 0, 0); gris.filter = 'none';
+    log('capture 2 grise, sans onglet appris : tab=' + IsleOCR.analyser(gris, 1920, 1080, gab).tab + ' (attendu false)');
+    const appris = IsleOCR.apprendreOnglet(gris, 1920, 1080, 220, 47);
+    log('clic sur l onglet : ' + (appris.ok ? 'appris ' + JSON.stringify(appris.onglet) : 'REFUSE (' + appris.message + ')'));
+    if (appris.ok) {
+      IsleOCR.reglerOngletAppris(appris.onglet);
+      verifier('capture 2 grise, onglet appris', gris, gab);
+      verifier('capture 2 normale, avec un onglet appris', contexte(imgs[1]), gab);
+    }
+    log('clic a cote de l onglet : ' + (IsleOCR.apprendreOnglet(gris, 1920, 1080, 700, 250).message || 'ACCEPTE A TORT'));
+    IsleOCR.reglerOngletAppris(null);
 
     // Faux positif : une image sans TAB (capture assombrie, onglet masqué) ne doit pas être lue
     const sans = contexte(imgs[1]); sans.fillStyle = '#101010'; sans.fillRect(0, 0, 1920, 100);

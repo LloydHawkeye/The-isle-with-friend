@@ -44,6 +44,8 @@
   // Statuts appris : v2 = remise à zéro unique (des lignes de décor ont pu être mémorisées comme « Perfect Diet » & co).
   if (stock.lire('versionStatuts', 1) !== 2) { stock.ecrire('statuts', null); stock.ecrire('versionStatuts', 2); }
   let gabarits = stock.lire('gabarits', null);
+  // Onglet STATUS REPORT montré à la main (Réglages) quand la détection automatique échouait : gardé dans ce navigateur.
+  IsleOCR.reglerOngletAppris(stock.lire('ongletAppris', null));
   let gabaritsLettres = [];   // appris à chaque démarrage sur le texte de la capture de référence
   let sauvegardeEnAttente = null;
   function sauver() {
@@ -202,8 +204,11 @@
     const confirme = lat != null || long != null;
     $('etatTab').textContent = confirme ? 'TAB ouvert : lecture' : 'En attente du TAB';
     $('etatTab').className = 'pastille ' + (confirme ? 'ok' : 'attente');
+    $('etatTab').title = confirme ? '' : 'TAB ouvert mais pas reconnu ? Clique ici pour montrer l’onglet au tracker.';
+    imageRecue = true;
     $('perf').textContent = `${r.ms.toFixed(0)} ms`;
     rendreDiagnostic(r, ctx);
+    rendreApercuTab(r, ctx);
     if (!r.tab) return;
     // Images des valeurs gardées quelques secondes : si l'utilisateur colle sa position, on apprend ses chiffres.
     if (r.zones) derniereLecture = { t: Date.now(), images: Object.fromEntries(['lat', 'long', 'alt'].filter(k => r.zones[k]).map(k => [k, IsleOCR.extraireRect(ctx, r.zones[k])])) };
@@ -287,13 +292,68 @@
     }));
   }
 
+  // ---------- Dépannage : montrer l'onglet STATUS REPORT au tracker ----------
+  // Si le TAB ouvert n'est pas reconnu (couleur d'interface inhabituelle, filtre, autre langue), on clique sur l'onglet dans
+  // l'aperçu de la fenêtre partagée : le tracker apprend sa couleur et la largeur de son texte (IsleOCR.apprendreOnglet).
+  // L'onglet appris est gardé dans ce navigateur ; il ne sert que si la détection automatique ne trouve rien.
+  const CADRE_APERCU = { l: 0.5, h: 0.3 };   // partie de l'image montrée : moitié gauche, 30 % du haut (là où est l'onglet)
+  let dernierApercu = 0, imageRecue = false;   // imageRecue : au moins une image du jeu analysée (fenêtre partagée)
+  function rendreApercuTab(r, ctx) {
+    if (!$('calibTab').open || Date.now() - dernierApercu < 300) return;
+    dernierApercu = Date.now();
+    const cv = $('apercuTab'), sw = Math.round(ctx.canvas.width * CADRE_APERCU.l), sh = Math.round(ctx.canvas.height * CADRE_APERCU.h);
+    if (cv.width !== sw || cv.height !== sh) { cv.width = sw; cv.height = sh; }
+    const g = cv.getContext('2d');
+    g.drawImage(ctx.canvas, 0, 0, sw, sh, 0, 0, sw, sh);
+    if (r.ancre) {
+      const b = r.ancre.boite;
+      g.strokeStyle = '#7be07b'; g.lineWidth = Math.max(3, sw / 250); g.strokeRect(b.x, b.y, b.w, b.h);
+    }
+    $('calibEtat').textContent = r.ancre ? 'Onglet reconnu : cadre vert dans l’image.' : 'Onglet non reconnu : clique dessus dans l’image (TAB ouvert).';
+  }
+  function rendreOngletAppris() {
+    const o = IsleOCR.ongletAppris;
+    $('calibAppris').textContent = o ? `Onglet appris : couleur ${o.couleur.join(', ')}, texte sur ${Math.round(o.texte * 100)} % de sa largeur.` : 'Aucun onglet appris : détection automatique seule.';
+    $('btnOublierOnglet').hidden = !o;
+  }
+  function apprendreOngletMontre(e) {
+    if (!imageRecue) { $('calibMessage').textContent = 'Partage d’abord la fenêtre du jeu (bouton en haut), TAB ouvert.'; return; }
+    const cv = $('apercuTab'), x = e.offsetX * cv.width / cv.clientWidth, y = e.offsetY * cv.height / cv.clientHeight;
+    const w = capture.toile.width, h = capture.toile.height, res = IsleOCR.apprendreOnglet(capture.ctx, w, h, x, y);
+    if (!res.ok) { $('calibMessage').textContent = `Pas appris : ${res.message}. Clique au milieu de l’onglet STATUS REPORT, TAB ouvert.`; return; }
+    const avant = IsleOCR.ongletAppris;
+    IsleOCR.reglerOngletAppris(res.onglet);
+    const r = IsleOCR.analyser(capture.ctx, w, h, gabarits);
+    if (!r.tab) {
+      IsleOCR.reglerOngletAppris(avant);
+      $('calibMessage').textContent = 'Pas appris : l’onglet montré n’est pas retrouvé ensuite. Envoie une capture du TAB pour que je regarde.';
+      return;
+    }
+    stock.ecrire('ongletAppris', res.onglet);
+    rendreOngletAppris();
+    const lu = r.lat && r.lat.ok && r.long && r.long.ok;
+    $('calibMessage').textContent = 'Onglet appris : il est maintenant reconnu.' + (lu ? ' Position lue.'
+      : ' Mais la position n’est pas encore lue : textes de l’interface trop peu contrastés ? Essaie une couleur d’interface plus claire, ou « Réapprendre les chiffres ».');
+    dernierApercu = 0;
+    traiterAnalyse(r, capture.ctx);
+  }
+  // Pastille « En attente du TAB » : ouvre ce dépannage (et le bloc Réglages s'il est replié).
+  function ouvrirDepannageTab() {
+    if (!$('etatTab').classList.contains('attente')) return;
+    const bloc = $('calibTab').closest('section');
+    if (bloc.classList.contains('replie')) bloc.querySelector('h2').click();
+    $('calibTab').open = true;
+    $('calibTab').scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+
   let dernierDiag = 0;
   function rendreDiagnostic(r, ctx) {
     if (!$('diag').open || Date.now() - dernierDiag < 500) return;
     dernierDiag = Date.now();
-    const a = r.ancre;
+    const a = r.ancre, appris = IsleOCR.ongletAppris;
     $('debug').textContent = `image reçue : ${r.taille[0]}×${r.taille[1]}\n`
-      + (a ? `onglet STATUS REPORT trouvé en ${a.boite.x},${a.boite.y} (échelle ${a.s.toFixed(3)})\n` : 'onglet STATUS REPORT introuvable (TAB fermé ou autre onglet ?)\n')
+      + (a ? `onglet STATUS REPORT trouvé en ${a.boite.x},${a.boite.y} (échelle ${a.s.toFixed(3)}, couleur ${a.couleur})\n` : 'onglet STATUS REPORT introuvable (TAB fermé ou autre onglet ?)\n')
+      + (appris ? `onglet appris : couleur ${appris.couleur}, texte ${Math.round(appris.texte * 100)} %\n` : '')
       + ['lat', 'long', 'alt'].map(k => `${k} : ${r[k] ? r[k].texte : '∅'} ${r[k] && r[k].ok ? '✓' : r[k] && r[k].plausible ? '≈ (moins nette : gardée si proche de ta dernière position)' : '✗'}${r[k] ? ` (écart ${r[k].pire.toFixed(3)})` : ''}`).join('\n')
       + `\ncroissance brute : ${pct(r.croissance)} · lignes de statut : ${(r.statuts || []).length} · ${r.ms.toFixed(1)} ms`;
     const box = $('diagImages');
@@ -565,6 +625,19 @@
     $('btnResetPrime').onclick = () => { IslePrime.annulerCorrections(vie); sauver(); rendreConditions(); };
     $('btnVie').onclick = () => { if (confirm('Nettoyer la map ? Ton trajet, les zones visitées et les conditions Prime seront remis à zéro.')) recommencer(); };
     $('btnRecal').onclick = recalibrer;
+    // Dépannage du TAB non reconnu : clic sur l'onglet dans l'aperçu, oubli de l'onglet appris, accès par la pastille.
+    $('apercuTab').onclick = apprendreOngletMontre;
+    $('btnOublierOnglet').onclick = () => {
+      stock.ecrire('ongletAppris', null);
+      IsleOCR.reglerOngletAppris(null);
+      $('calibMessage').textContent = 'Onglet appris oublié : détection automatique seule.';
+      rendreOngletAppris();
+    };
+    $('etatTab').onclick = ouvrirDepannageTab;
+    $('calibTab').addEventListener('toggle', () => {
+      if ($('calibTab').open && !imageRecue) $('calibEtat').textContent = 'Partage la fenêtre du jeu (bouton en haut) pour voir l’image ici.';
+    });
+    rendreOngletAppris();
     $('btnReinit').onclick = async () => {
       gabarits = null;
       stock.ecrire('gabarits', null);
@@ -639,7 +712,7 @@
     $('chargement').hidden = true;
 
     // Accès pour le banc de test
-    window.IslePlus = { carte: () => carte, traiterAnalyse, lireCoordonnees, placerManuel, proposerPosition, proposerCroissance,
+    window.IslePlus = { carte: () => carte, capture, traiterAnalyse, lireCoordonnees, placerManuel, proposerPosition, proposerCroissance,
       classerTexte: IsleStatuts.classerTexte, nomConnu: IsleStatuts.nomConnu, nomDepuisTexte: IsleStatuts.nomDepuisTexte, fautes: IsleStatuts.fautes,
       filtrerSurAliments: noms => calques.filtrerSurAliments(noms), distanceBord: IsleZones.distanceBord, zones: () => zones, versNorm, zonesEn,
       evaluer: () => IslePrime.evaluer(vie),

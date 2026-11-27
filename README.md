@@ -8,7 +8,7 @@ Outil de fan, non officiel, sans lien avec les développeurs du jeu.
 
 - **Carte Gateway** : zones de migration, de patrouille et sanctuaires, points d'eau, routes, animaux, plantes, sel et gastrolithes, avec filtres.
 - **Rooms privées** : partage de position entre amis via un code de room. Pseudo et couleur au choix, pastille « Moi » bien visible, positions des amis mises à jour en direct.
-- **Position** : lue sur la fenêtre du jeu partagée (OCR du TAB / Status Report) ou collée depuis le jeu (Ctrl+V).
+- **Position** : lue sur la fenêtre du jeu partagée (OCR du TAB / Status Report) ou collée depuis le jeu (Ctrl+V). L'onglet STATUS REPORT est reconnu à sa forme, quelle que soit la couleur de l'interface. S'il ne l'est pas (TAB ouvert mais « En attente du TAB ») : clic sur cette pastille, puis clic sur l'onglet dans l'image (Réglages → « TAB ouvert mais pas reconnu ? »). Le tracker l'apprend et s'en souvient.
 - **Suivi de vie** : croissance, conditions Prime, zones visitées, statuts, trajet, export.
 
 ## Installation

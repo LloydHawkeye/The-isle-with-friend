@@ -36,53 +36,195 @@
     return { x, y, w: Math.max(1, Math.round(a.ox + z[2] * a.s) - x), h: Math.max(1, Math.round(a.oy + z[3] * a.s) - y) };
   }
 
-  // Cyan clair de l'onglet actif (~165,244,252) : ni le texte blanc, ni les fonds sombres.
-  // Tolérant aux filtres de couleur (ex. éclat dynamique RTX) qui font baisser le rouge, et aux réglages qui le
-  // pâlissent : chez un ami l'onglet est à ~205,253,253, et la limite de 210 le faisait perdre au moindre écart
-  // de la capture (TAB lu seulement par moments). Le blanc du texte reste exclu par l'écart bleu - rouge.
-  const cyanOnglet = (d, i) => d[i] >= 40 && d[i] <= 225 && d[i + 1] >= 195 && d[i + 2] >= 195 && d[i + 2] - d[i] >= 30;
+  // Couleur d'accent de l'interface (onglet actif, cadres, barre de croissance) : cyan par défaut (~165,244,252), mais
+  // réglable dans le jeu, et modifiée par les filtres de couleur (NVIDIA, éclat dynamique RTX) ou des réglages plus pâles
+  // (~205,253,253 chez un ami). L'onglet est donc reconnu à sa forme, quelle que soit sa couleur : un aplat d'une seule
+  // couleur claire ou vive (ni le fond sombre du TAB, ni le gris terne du décor derrière).
+  const ecartCouleur = (d, i, c) => Math.max(Math.abs(d[i] - c[0]), Math.abs(d[i + 1] - c[1]), Math.abs(d[i + 2] - c[2]));
+  const couleurAccent = (d, i) => {
+    const M = Math.max(d[i], d[i + 1], d[i + 2]), m = Math.min(d[i], d[i + 1], d[i + 2]);
+    return M >= 170 || (M >= 110 && M - m >= 0.35 * M);
+  };
+  const TOL_APLAT = 30;   // écart toléré dans l'aplat : bruit de la capture vidéo et de la compression
+  const TOL_TEXTE = 90;   // le texte de l'onglet tranche nettement sur l'aplat
+  // Sur un aplat sombre, le texte tranche moins : seuil proportionnel à l'éclat de l'aplat (inchangé pour un aplat clair).
+  const tolTexte = c => Math.min(TOL_TEXTE, Math.max(35, 0.45 * Math.max(c[0], c[1], c[2])));
 
-  // Retrouve l'onglet « STATUS REPORT » actif : un grand rectangle cyan plein en haut de l'image.
-  // Les bordures du TAB ont la même couleur mais sont fines : elles échouent au test de hauteur.
+  // Onglet appris à la main (Réglages : clic sur l'onglet dans l'image, quand la détection automatique échoue) : sa couleur
+  // et la largeur de son texte. Il est reconnu en plus des onglets clairs ou vifs, même sombre, terne ou dans une autre langue.
+  let ongletAppris = null;   // { couleur: [r, g, b], texte: 0..1 }
+  const TOL_APPRIS = 40;
+  const procheAppris = c => !!ongletAppris && Math.abs(c[0] - ongletAppris.couleur[0]) <= TOL_APPRIS
+    && Math.abs(c[1] - ongletAppris.couleur[1]) <= TOL_APPRIS && Math.abs(c[2] - ongletAppris.couleur[2]) <= TOL_APPRIS;
+  function reglerOngletAppris(o) {
+    ongletAppris = o && Array.isArray(o.couleur) && o.couleur.length === 3 && typeof o.texte === 'number' ? o : null;
+  }
+
+  // Mesure d'un aplat candidat (segment x0..x0+W de couleur c trouvé à la ligne y) : hauteur, marges unies, largeur du texte
+  // et couleur du cœur de l'aplat (marge gauche, mi-hauteur ; la ligne trouvée peut être le bord, d'une teinte un peu différente).
+  // rapide : abandonne (null) dès que la forme ou les marges ne peuvent pas être celles d'un onglet, avant la mesure du texte,
+  // la plus coûteuse (un ciel en dégradé donne beaucoup de candidats).
+  function mesurerOnglet(d, w, hz, x0, W, y, c, rapide) {
+    // Hauteur mesurée dans la marge gauche de l'onglet (pas de texte à cet endroit).
+    const xc = x0 + Math.max(2, Math.round(W * 0.015));
+    let y0 = y, y1 = y;
+    while (y0 > 0 && ecartCouleur(d, ((y0 - 1) * w + xc) * 4, c) <= TOL_APLAT) y0--;
+    while (y1 < hz - 1 && ecartCouleur(d, ((y1 + 1) * w + xc) * 4, c) <= TOL_APLAT) y1++;
+    const H = y1 - y0 + 1;
+    if (rapide && (W / H < 3 || W / H > 8)) return null;
+    // Marges haute et basse : aplat uni sur toute la largeur (le texte reste au centre). Une zone du décor de la bonne forme
+    // (plage, ciel) a des détails partout.
+    const uni = yy => { let n = 0; for (let x = x0; x < x0 + W; x++) if (ecartCouleur(d, (yy * w + x) * 4, c) <= TOL_APLAT) n++; return n / W; };
+    const marges = Math.min(uni(y0 + Math.round(H * 0.12)), uni(y0 + Math.round(H * 0.88)));
+    if (rapide && marges < 0.9) return null;
+    // Largeur du texte (pixels qui tranchent sur l'aplat dans la bande du milieu), en part de la largeur de l'onglet.
+    const seuil = tolTexte(c);
+    let xa = -1, xb = -1;
+    for (let x = x0; x < x0 + W; x++) {
+      for (let yy = y0 + Math.round(H * 0.3); yy <= y0 + Math.round(H * 0.7); yy++) {
+        if (ecartCouleur(d, (yy * w + x) * 4, c) > seuil) { if (xa < 0) xa = x; xb = x; break; }
+      }
+    }
+    const coeur = [0, 0, 0];
+    let n = 0;
+    for (let yy = y0 + Math.round(H * 0.4); yy <= y0 + Math.round(H * 0.6); yy++) {
+      for (let x = x0 + 2; x <= x0 + Math.max(3, Math.round(W * 0.06)); x++) {
+        const i = (yy * w + x) * 4;
+        if (ecartCouleur(d, i, c) <= TOL_APLAT) { coeur[0] += d[i]; coeur[1] += d[i + 1]; coeur[2] += d[i + 2]; n++; }
+      }
+    }
+    return { y0, H, ratio: W / H, marges, texte: xa < 0 ? 0 : (xb - xa + 1) / W, couleur: (n ? coeur.map(v => v / n) : c).map(Math.round) };
+  }
+
+  const ancre = (x0, W, m) => {
+    const s = W / REF_ONGLET.w;
+    return { s, ox: x0 - REF_ONGLET.x * s, oy: m.y0 - REF_ONGLET.y * s, boite: { x: x0, y: m.y0, w: W, h: m.H }, couleur: m.couleur };
+  };
+
+  // Retrouve l'onglet « STATUS REPORT » actif : un rectangle plein d'une seule couleur, ~4,9 fois plus large que haut,
+  // en haut de l'image. Les bordures du TAB ont la même couleur mais sont fines : elles échouent au test de hauteur.
+  // Renvoie aussi la couleur de l'onglet (couleur d'accent), qui sert ensuite à lire la barre de croissance.
   function localiser(ctx, w, h) {
     const hz = Math.max(1, Math.round(h * 0.3)), d = ctx.getImageData(0, 0, w, hz).data;
-    const candidats = [];
+    const candidats = [], minW = w * 0.08, maxW = w * 0.45, T = TOL_APLAT;
+    // Début d'un aplat de l'onglet appris : à 15 près de sa couleur (connue exactement), pour ne pas commencer sur le bord.
+    const A = ongletAppris ? ongletAppris.couleur : null, TA = 15;
+    // Parcours rapide (8 images par seconde) : calcul direct, sans appel de fonction ni tableau par pixel.
     for (let y = 0; y < hz; y += 2) {
-      let run = 0, debut = 0;
-      for (let x = 0; x <= w; x++) {
-        if (x < w && cyanOnglet(d, (y * w + x) * 4)) { if (!run) debut = x; run++; continue; }
-        if (run >= w * 0.08) candidats.push({ x0: debut, W: run, y });
-        run = 0;
+      for (let x = 0; x < w;) {
+        const i = (y * w + x) * 4, r0 = d[i], g0 = d[i + 1], b0 = d[i + 2];
+        const M = r0 > g0 ? (r0 > b0 ? r0 : b0) : (g0 > b0 ? g0 : b0), m = r0 < g0 ? (r0 < b0 ? r0 : b0) : (g0 < b0 ? g0 : b0);
+        // Ni claire ni vive (= couleurAccent), ni proche de l'onglet appris : on passe.
+        if (M < 170 && (M < 110 || M - m < 0.35 * M)
+          && !(A && r0 - A[0] <= TA && A[0] - r0 <= TA && g0 - A[1] <= TA && A[1] - g0 <= TA && b0 - A[2] <= TA && A[2] - b0 <= TA)) { x++; continue; }
+        // Segment de la couleur du 1er pixel (à TOL_APLAT près). Il peut commencer par le pixel de transition du bord : la
+        // largeur de référence de l'onglet (REF_ONGLET.w) a été mesurée ainsi, et l'échelle de toute la lecture en dépend.
+        let x1 = x + 1, j = i + 4, r = r0, g = g0, b = b0;
+        for (; x1 < w; x1++, j += 4) {
+          const dr = d[j] - r0, dg = d[j + 1] - g0, db = d[j + 2] - b0;
+          if (dr > T || dr < -T || dg > T || dg < -T || db > T || db < -T) break;
+          r += d[j]; g += d[j + 1]; b += d[j + 2];
+        }
+        const W = x1 - x;
+        if (W >= minW && W <= maxW) {
+          // La couleur moyenne de l'aplat doit elle-même être claire ou vive (un bouton sombre au bord clair n'en est pas un),
+          // ou proche de l'onglet appris.
+          const c = [r / W, g / W, b / W], appris = procheAppris(c);
+          if (appris || couleurAccent(c, 0)) candidats.push({ x0: x, W, y, c, appris });
+        }
+        x = x1;
       }
     }
     candidats.sort((a, b) => b.W - a.W);
-    const vus = [];
-    for (const c of candidats) {
-      if (vus.some(v => Math.abs(v.x0 - c.x0) < 6 && Math.abs(v.W - c.W) < 12)) continue;
-      vus.push(c);
-      if (vus.length > 12) break;
-      // Hauteur mesurée dans la marge gauche de l'onglet (pas de texte à cet endroit).
-      const xc = c.x0 + Math.max(2, Math.round(c.W * 0.015));
-      let y0 = c.y, y1 = c.y;
-      while (y0 > 0 && cyanOnglet(d, ((y0 - 1) * w + xc) * 4)) y0--;
-      while (y1 < hz - 1 && cyanOnglet(d, ((y1 + 1) * w + xc) * 4)) y1++;
-      const H = y1 - y0 + 1, ratio = c.W / H;
-      if (ratio < 3.8 || ratio > 6.5) continue;
-      // Le texte sombre de l'onglet doit être « STATUS REPORT » (~79 % de sa largeur) : GROUP, MUTATIONS
-      // ou NEST actifs (25 à 60 %) ou un autre élément cyan du jeu ne sont pas le Status Report.
-      let xa = -1, xb = -1;
-      for (let x = c.x0; x < c.x0 + c.W; x++) {
-        for (let y = y0 + Math.round(H * 0.3); y <= y0 + Math.round(H * 0.7); y++) {
-          const i = (y * w + x) * 4;
-          if (!cyanOnglet(d, i) && Math.max(d[i], d[i + 1], d[i + 2]) < 150) { if (xa < 0) xa = x; xb = x; break; }
-        }
+    // Nombre de lignes où l'on retrouve exactement le même segment : le vrai onglet en a beaucoup (toutes ses marges), un
+    // aplat qui déborde sur un liseré voisin (interface peu contrastée) n'en a que quelques-unes.
+    const lignes = new Map();
+    for (const k of candidats) lignes.set(k.x0 + ':' + k.W, (lignes.get(k.x0 + ':' + k.W) || 0) + 1);
+    const parLignes = candidats.filter(k => k.appris).sort((a, b) => lignes.get(b.x0 + ':' + b.W) - lignes.get(a.x0 + ':' + a.W) || b.W - a.W);
+    const memeCouleur = (a, b) => Math.abs(a[0] - b[0]) <= 12 && Math.abs(a[1] - b[1]) <= 12 && Math.abs(a[2] - b[2]) <= 12;
+    // 1er passage : détection automatique (aplat clair ou vif), du plus large au plus étroit. Le texte doit être « STATUS REPORT »
+    // (~79 % de sa largeur) : GROUP, MUTATIONS ou NEST actifs (25 à 60 %) ou un autre aplat du jeu ne sont pas le Status Report.
+    // 2e passage, seulement si rien n'est trouvé : l'onglet appris (forme un peu plus libre, texte de la largeur apprise),
+    // qui ne peut donc jamais gêner la détection automatique ; ses aplats retrouvés sur le plus de lignes d'abord.
+    const regles = [
+      [candidats.filter(k => couleurAccent(k.c, 0)), m => m.ratio >= 3.8 && m.ratio <= 6.5 && m.marges >= 0.97 && m.texte >= 0.68 && m.texte <= 0.9],
+      [parLignes, m => m.ratio >= 3 && m.ratio <= 8 && m.marges >= 0.9 && Math.abs(m.texte - ongletAppris.texte) <= 0.08],
+    ];
+    for (const [liste, valide] of regles) {
+      const vus = [];
+      for (const k of liste) {
+        // Doublon : même segment (à 1 ou 2 px près) et même couleur. Le bord haut de l'onglet est d'une teinte un peu différente
+        // de son aplat, et un segment voisin peut englober un liseré de l'interface : chacun est testé à part, sinon le bon
+        // aplat était écarté comme doublon.
+        if (vus.some(v => Math.abs(v.x0 - k.x0) <= 1 && Math.abs(v.W - k.W) <= 2 && memeCouleur(v.c, k.c))) continue;
+        vus.push(k);
+        if (vus.length > 60) break;
+        const m = mesurerOnglet(d, w, hz, k.x0, k.W, k.y, k.c, true);
+        if (m && valide(m)) return ancre(k.x0, k.W, m);
       }
-      const texte = xa < 0 ? 0 : (xb - xa + 1) / c.W;
-      if (texte < 0.68 || texte > 0.9) continue;
-      const s = c.W / REF_ONGLET.w;
-      return { s, ox: c.x0 - REF_ONGLET.x * s, oy: y0 - REF_ONGLET.y * s, boite: { x: c.x0, y: y0, w: c.W, h: H } };
     }
     return null;
+  }
+
+  // Couleurs les plus présentes autour d'un point (fenêtre de 31 px), de la plus fréquente à la moins fréquente (3 au plus,
+  // chacune sur au moins 8 % de la fenêtre) : l'aplat de l'onglet en fait partie, même si le clic tombe sur une lettre.
+  function couleursAutour(ctx, w, h, x, y) {
+    const r = 15, x0 = Math.max(0, Math.min(w - 1, Math.round(x) - r)), y0 = Math.max(0, Math.min(h - 1, Math.round(y) - r));
+    const d = ctx.getImageData(x0, y0, Math.min(2 * r + 1, w - x0), Math.min(2 * r + 1, h - y0)).data, groupes = new Map();
+    for (let i = 0; i < d.length; i += 4) {
+      const cle = (d[i] >> 4) << 8 | (d[i + 1] >> 4) << 4 | (d[i + 2] >> 4), g = groupes.get(cle) || [0, 0, 0, 0];
+      g[0] += d[i]; g[1] += d[i + 1]; g[2] += d[i + 2]; g[3]++;
+      groupes.set(cle, g);
+    }
+    return [...groupes.values()].sort((a, b) => b[3] - a[3]).filter((g, i) => i === 0 || g[3] >= 0.08 * d.length / 4).slice(0, 3)
+      .map(g => g.slice(0, 3).map(v => Math.round(v / g[3])));
+  }
+
+  // Apprentissage d'un onglet montré par un clic (x, y en pixels de l'image) : on retrouve l'aplat autour du clic, on vérifie
+  // qu'il a une forme d'onglet, et on renvoie sa couleur et la largeur de son texte (à mémoriser avec reglerOngletAppris).
+  // Les couleurs présentes sous le clic sont essayées tour à tour (le clic peut tomber sur le texte).
+  // Renvoie { ok: true, onglet, boite } ou { ok: false, message } (raison en français, affichée telle quelle).
+  function apprendreOnglet(ctx, w, h, x, y) {
+    const hz = Math.max(1, Math.round(h * 0.3));
+    x = Math.round(x); y = Math.round(y);
+    if (y >= hz) return { ok: false, message: 'le clic est trop bas : l’onglet STATUS REPORT est tout en haut de l’image' };
+    const d = ctx.getImageData(0, 0, w, hz).data;
+    let premier = null;
+    for (const c of couleursAutour(ctx, w, h, x, y)) {
+      const r = aplatSousClic(d, w, h, hz, x, y, c);
+      if (r.ok) return r;
+      premier = premier || r;
+    }
+    return premier;
+  }
+
+  function aplatSousClic(d, w, h, hz, x, y, c) {
+    // Segments de cette couleur qui passent par la colonne du clic, au-dessus et en dessous : le plus fréquent est l'onglet
+    // (ses marges haute et basse ; les lignes du texte sont coupées par les lettres, le cadre du TAB est rare).
+    const comptes = new Map(), dy = Math.round(h * 0.1);
+    for (let yy = Math.max(0, y - dy); yy <= Math.min(hz - 1, y + dy); yy++) {
+      if (ecartCouleur(d, (yy * w + x) * 4, c) > TOL_APLAT) continue;
+      let a = x, b = x;
+      while (a > 0 && ecartCouleur(d, (yy * w + a - 1) * 4, c) <= TOL_APLAT) a--;
+      while (b < w - 1 && ecartCouleur(d, (yy * w + b + 1) * 4, c) <= TOL_APLAT) b++;
+      if (b - a + 1 < w * 0.05) continue;
+      const cle = a + ':' + (b - a + 1);
+      comptes.set(cle, (comptes.get(cle) || 0) + 1);
+    }
+    if (!comptes.size) return { ok: false, message: 'pas d’aplat assez large sous le clic (TAB fermé, ou clic à côté de l’onglet ?)' };
+    const [x0, W] = [...comptes.entries()].sort((p, q) => q[1] - p[1])[0][0].split(':').map(Number);
+    // Ligne de départ : la plus proche du clic où la marge gauche de l'aplat a la bonne couleur.
+    const xc = x0 + Math.max(2, Math.round(W * 0.015));
+    let y1 = -1;
+    for (let e = 0; e <= dy && y1 < 0; e++) {
+      for (const yy of [y - e, y + e]) if (y1 < 0 && yy >= 0 && yy < hz && ecartCouleur(d, (yy * w + xc) * 4, c) <= TOL_APLAT) y1 = yy;
+    }
+    if (y1 < 0) return { ok: false, message: 'bord gauche de l’aplat introuvable' };
+    const m = mesurerOnglet(d, w, hz, x0, W, y1, c);
+    if (m.ratio < 3 || m.ratio > 8) return { ok: false, message: `forme inattendue (${W} × ${m.H} px) : un onglet fait environ 5 fois plus large que haut` };
+    if (m.marges < 0.9) return { ok: false, message: 'aplat pas uni : est-ce bien l’onglet ?' };
+    if (m.texte < 0.3 || m.texte > 0.98) return { ok: false, message: 'pas de texte reconnu dans l’aplat' };
+    return { ok: true, onglet: { couleur: m.couleur, texte: +m.texte.toFixed(3) }, boite: { x: x0, y: m.y0, w: W, h: m.H } };
   }
 
   function mediane(t) {
@@ -411,11 +553,17 @@
   }
 
   // Croissance : proportion remplie de la barre « Growth ».
-  function lireCroissance(img) {
+  // couleur : couleur d'accent lue sur l'onglet (localiser). La barre est remplie de cette couleur, et son bord droit
+  // est un trait de la même couleur (parfois adouci par la capture, d'où une tolérance plus large).
+  // Sans couleur : le cyan d'origine (le rouge n'est pas testé : il varie avec les filtres de couleur).
+  function lireCroissance(img, couleur) {
     const { width: w, height: h, data: d } = img, vals = [];
-    // Remplissage = cyan clair et lumineux (le rouge n'est pas testé : il varie avec les filtres de couleur).
-    const plein = (x, y) => { const i = (y * w + x) * 4; return d[i + 2] > 185 && d[i + 1] > 165; };
-    const bord = (x, y) => { const i = (y * w + x) * 4; return d[i + 2] > 150 && d[i + 1] > 130; };
+    // Tolérances proportionnelles à l'éclat de l'onglet : la barre peut être un peu voilée (TAB transparent sur un décor clair).
+    const tolPlein = couleur ? Math.max(45, 0.25 * Math.max(...couleur)) : 0, tolBord = couleur ? 0.45 * Math.max(...couleur) : 0;
+    const plein = couleur ? (x, y) => ecartCouleur(d, (y * w + x) * 4, couleur) <= tolPlein
+      : (x, y) => { const i = (y * w + x) * 4; return d[i + 2] > 185 && d[i + 1] > 165; };
+    const bord = couleur ? (x, y) => ecartCouleur(d, (y * w + x) * 4, couleur) <= tolBord
+      : (x, y) => { const i = (y * w + x) * 4; return d[i + 2] > 150 && d[i + 1] > 130; };
     const yc = Math.floor(h / 2);
     for (const y of [yc - 1, yc, yc + 1]) {
       if (y < 0 || y >= h) continue;
@@ -486,7 +634,7 @@
     if (a) {
       res.zones = zonesValeurs(ctx, a) || {};
       for (const k of ['lat', 'long', 'alt']) res[k] = res.zones[k] ? lireNombre(extraireRect(ctx, res.zones[k]), gabarits) : null;
-      res.croissance = lireCroissance(extraire(ctx, 'croissance', a));
+      res.croissance = lireCroissance(extraire(ctx, 'croissance', a), a.couleur);
       const rs = rect('statuts', a);
       res.statuts = lignesStatuts(extraire(ctx, 'statuts', a), a.s)
         .map(l => Object.assign(l, { x: rs.x + l.xa, y: rs.y + l.y0, w: l.xb - l.xa + 1, h: l.y1 - l.y0 + 1 }));
@@ -496,5 +644,6 @@
   }
 
   global.IsleOCR = { REF, ZONES, rect, localiser, zonesValeurs, extraireRect, analyser, apprendre, lireNombre, lireCroissance,
-    lignesStatuts, distanceLigne, extraire, apprendreTexte, lireTexte, bandesTexte };
+    lignesStatuts, distanceLigne, extraire, apprendreTexte, lireTexte, bandesTexte, apprendreOnglet, reglerOngletAppris,
+    get ongletAppris() { return ongletAppris; } };
 })(window);
