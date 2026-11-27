@@ -1,0 +1,221 @@
+<!doctype html>
+<!-- Banc de test du filtre de position (js/position.js) sur des trajets simulés, lus 8 fois par seconde comme le tracker.
+     Servir le projet depuis sa racine (« python -m http.server 8798 »), puis ouvrir http://localhost:8798/tracker/test/test-position.html -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Test position</title>
+<style>
+  body { background: #111; color: #ddd; font: 13px monospace; margin: 16px; }
+  pre { white-space: pre-wrap; }
+  .ko { color: #f77; }
+</style>
+</head>
+<body>
+<h1>Banc de test du filtre de position</h1>
+<pre id="sortie">Calcul…</pre>
+<script src="../js/ocr.js"></script>
+<script src="../js/position.js"></script>
+<script>
+  const sortie = document.getElementById('sortie');
+  const lignes = [];
+  let echecs = 0;
+  const log = t => lignes.push(t);
+
+  // Nombre écrit comme le TAB du jeu : « -103,556.25 » (3 décimales au plus, sans zéro final).
+  function format(v) {
+    const s = Math.abs(v).toFixed(3).replace(/0+$/, '').replace(/\.$/, '');
+    const [e, d] = s.split('.');
+    return (v < 0 && s !== '0' ? '-' : '') + e.replace(/\B(?=(\d{3})+(?!\d))/g, ',') + (d ? '.' + d : '');
+  }
+  // Lecture comme IsleOCR.lireNombre : chaque chiffre lu net (écart 0,01, les autres chiffres à 0,12), sauf
+  // ambigus = { rang: { chiffre: écart } } (ex. un 5 qui ressemble presque autant à un 9).
+  function lecture(texte, { ambigus = {}, nette = true } = {}) {
+    const details = [...texte].map((c, i) => {
+      if (!/\d/.test(c)) return { c, d: 0.01 };
+      const parCar = {};
+      for (let k = 0; k <= 9; k++) parCar[String(k)] = String(k) === c ? 0.01 : 0.12;
+      Object.assign(parCar, ambigus[i] || {});
+      return { c, d: 0.01, parCar };
+    });
+    const ok = IsleOCR.FORMAT_NOMBRE.test(texte), v = parseFloat(texte.replace(/,/g, ''));
+    return { texte, ok: ok && nette, plausible: ok, valeur: ok && nette ? v : NaN, valeurPlausible: ok ? v : NaN, pire: nette ? 0.01 : 0.085, details };
+  }
+  // Chiffre mal lu : le caractère de rang i remplacé par c ; ambigu = le vrai chiffre lui ressemble presque autant.
+  function malLu(texte, i, c, ambigu) {
+    const vrai = texte[i], t = texte.slice(0, i) + c + texte.slice(i + 1);
+    return lecture(t, ambigu ? { ambigus: { [i]: { [vrai]: 0.018 } } } : {});
+  }
+  const lire = (p, opts) => ({ lat: lecture(format(p.lat), opts), long: lecture(format(p.long), opts) });
+
+  // Trajet : liste d'images { t, vrai, lu } ; le filtre les reçoit dans l'ordre. Vérifie qu'aucune position retenue n'est
+  // à plus de tolerance du vrai, et rend les décisions pour des contrôles propres à chaque cas.
+  function rejouer(nom, images, { tolerance = 1500, filtre = IslePosition.creer(), avant } = {}) {
+    if (avant) avant(filtre);
+    const res = { acceptees: 0, corrigees: 0, ecartees: 0, annulees: 0, visible: false, pire: 0, premiere: null, decisions: [] };
+    for (const im of images) {
+      const d = filtre.proposer({ lat: im.lu.lat, long: im.lu.long, alt: null, t: im.t });
+      res.decisions.push({ t: im.t, d });
+      if (d.etat === 'acceptee') {
+        res.acceptees++;
+        if (d.corrections.length) res.corrigees++;
+        if (res.premiere == null) res.premiere = im.t;
+        res.pire = Math.max(res.pire, IslePosition.distance(d.position, im.vrai));
+      } else if (d.etat === 'ecartee') { res.ecartees++; if (d.visible) res.visible = true; }
+      else if (d.etat === 'annulee') res.annulees++;
+    }
+    const a = filtre.ancre, fin = images[images.length - 1].vrai;
+    res.finale = a ? IslePosition.distance(a, fin) : Infinity;
+    res.filtre = filtre;
+    return res;
+  }
+  function verifier(nom, res, conditions) {
+    const ratees = Object.entries(conditions).filter(([, ok]) => !ok).map(([k]) => k);
+    if (ratees.length) echecs++;
+    log(`${ratees.length ? 'ÉCHEC' : 'ok   '} ${nom} : ${res.acceptees} retenues (${res.corrigees} corrigées), ${res.ecartees} écartées, `
+      + `${res.annulees} annulée(s), pire écart retenu ${Math.round(res.pire)}, écart final ${Math.round(res.finale)}${res.visible ? ', signalée' : ''}`
+      + (ratees.length ? `\n        conditions ratées : ${ratees.join(', ')}` : ''));
+  }
+
+  // Générateurs de trajets : 8 images par seconde, TAB ouvert pendant [debut, fin] (ms).
+  const PAS = 125;
+  function marcher(depart, vitesse, cap, debut, fin) {
+    const res = [];
+    for (let t = debut; t <= fin; t += PAS) {
+      const s = vitesse * t / 1000;
+      res.push({ t, vrai: { lat: depart.lat + s * Math.sin(cap), long: depart.long + s * Math.cos(cap) } });
+    }
+    return res;
+  }
+  const lu = (images, f = p => lire(p)) => images.map(im => ({ ...im, lu: f(im.vrai, im) }));
+  const A = { lat: -293477.471, long: 129508.75 };
+
+  // 1. Marche normale, TAB ouvert 20 s
+  let r = rejouer('marche', lu(marcher(A, 400, 0.7, 0, 20000)));
+  verifier('marche normale 14 km/h, TAB ouvert 20 s', r, { 'presque tout retenu': r.acceptees >= 155, 'aucun écart': r.ecartees === 0, 'précis': r.pire < 50 });
+
+  // 2. Le plus rapide du jeu (Pteranodon ~58 km/h) et bien au-delà (108 km/h)
+  r = rejouer('sprint', lu(marcher(A, 1611, 2.1, 0, 15000)));
+  verifier('Pteranodon 58 km/h', r, { 'tout retenu': r.acceptees >= 115, 'aucun écart': r.ecartees === 0 });
+  r = rejouer('rapide', lu(marcher(A, 3000, -1.2, 0, 15000)));
+  verifier('108 km/h (marge)', r, { 'tout retenu': r.acceptees >= 115, 'aucun écart': r.ecartees === 0 });
+
+  // 3. TAB ouvert 1 s, fermé 2 min en courant à 54 km/h, rouvert 1 s ; puis fermé 10 min (6 km parcourus)
+  const ouvertures = (vitesse, cap, plages) => plages.flatMap(([a, b]) => marcher(A, vitesse, cap, a, b));
+  r = rejouer('ferme2', lu(ouvertures(1500, 0.3, [[0, 1000], [121000, 122000]])));
+  verifier('TAB fermé 2 min à 54 km/h (180 m/min)', r, { 'retenue à la réouverture': r.decisions.some(x => x.t >= 121000 && x.d.etat === 'acceptee'), 'aucun écart': r.ecartees === 0 });
+  r = rejouer('ferme10', lu(ouvertures(800, 1.2, [[0, 1000], [600000, 601000]])));
+  verifier('TAB fermé 10 min, 4,8 km plus loin', r, { 'retenue à la réouverture': r.decisions.some(x => x.t >= 600000 && x.d.etat === 'acceptee'), 'aucun écart': r.ecartees === 0 });
+  // Le TAB ouvert 1 s seulement : 8 images. Un grand déplacement demande 3 images qui concordent (0,4 s).
+  const premiereApres = (res, t0) => { const x = res.decisions.find(x => x.t >= t0 && x.d.etat === 'acceptee'); return x ? x.t - t0 : Infinity; };
+  verifier('  … retenue en moins de 0,4 s après la réouverture', r, { '< 400 ms': premiereApres(r, 600000) <= 375 });
+
+  // 4. Un chiffre mal lu (9 lu 5, rang 1 de la latitude : -2·5·4… = 40 000 unités, 400 m) sur 1, puis 5 images
+  const B = { lat: -294527.708, long: 165788.825 };
+  const misread = (n, debut, ambigu) => (p, im) => {
+    const x = lire(p);
+    if (im.t >= debut && im.t < debut + n * PAS) { const t = x.lat.texte; x.lat = malLu(t, t.indexOf('9'), '5', ambigu); }
+    return x;
+  };
+  r = rejouer('1image', lu(marcher(B, 300, 1, 0, 10000), misread(1, 5000)));
+  verifier('9 lu 5 sur 1 image', r, { 'rien de faux retenu': r.pire < 1500, 'écartée': r.ecartees >= 1 });
+  r = rejouer('5images', lu(marcher(B, 300, 1, 0, 10000), misread(5, 5000)));
+  verifier('9 lu 5 sur 5 images (chiffre net)', r, { 'rien de faux retenu': r.pire < 1500, 'écartées': r.ecartees === 5 });
+  r = rejouer('5ambigu', lu(marcher(B, 300, 1, 0, 10000), misread(5, 5000, true)));
+  verifier('9 lu 5 sur 5 images, chiffre ambigu : corrigé', r, { 'rien de faux retenu': r.pire < 1500, 'corrigées': r.corrigees >= 4 });
+  r = rejouer('persiste', lu(marcher(B, 300, 1, 0, 30000), misread(160, 5000, true)));
+  verifier('9 lu 5 pendant 20 s (ambigu)', r, { 'rien de faux retenu': r.pire < 1500 });
+  // Cas extrême : le 9 mal lu passe des dizaines de milliers (400 m d'écart, écarté) aux milliers (40 m) : ce petit écart-là,
+  // possible après 18 s sans position retenue, peut passer quelques secondes. Rien de faux au-delà de 200 m.
+  r = rejouer('persisteNet', lu(marcher(B, 300, 1, 0, 30000), misread(160, 5000, false)));
+  verifier('9 lu 5 pendant 20 s (net, non corrigeable)', r, { 'rien de faux à plus de 200 m': r.pire < IslePosition.SAUT, 'signalée': r.visible, 'final juste': r.finale < 1500 });
+
+  // 5. Une image sur deux mal lue en marchant
+  r = rejouer('alterne', lu(marcher(B, 800, -2, 0, 10000), (p, im) => {
+    const x = lire(p);
+    if ((im.t / PAS) % 2 === 1) { const t = x.long.texte; x.long = malLu(t, 0, t[0] === '1' ? '7' : '1'); }
+    return x;
+  }));
+  verifier('une image sur deux mal lue', r, { 'rien de faux retenu': r.pire < 1500, 'suivi quand même': r.acceptees >= 30 });
+
+  // 6. Signe « - » perdu, ponctuel puis durable
+  const sansSigne = (debut, fin) => (p, im) => {
+    const x = lire(p);
+    if (im.t >= debut && im.t < fin) x.lat = lecture(x.lat.texte.replace('-', ''));
+    return x;
+  };
+  r = rejouer('signe', lu(marcher(A, 500, 0.2, 0, 10000), sansSigne(4000, 4500)));
+  verifier('signe perdu 0,5 s', r, { 'rien de faux retenu': r.pire < 1500 });
+  r = rejouer('signeDurable', lu(marcher(A, 500, 0.2, 0, 60000), sansSigne(4000, 60000)));
+  verifier('signe perdu pendant 1 min : corrigé', r, { 'rien de faux retenu': r.pire < 1500, 'suivi': r.acceptees >= 400, 'final juste': r.finale < 1500 });
+
+  // 7. Lecture fausse dès la réouverture (TAB fermé 30 s) : retenue comme grand déplacement, puis annulée
+  r = rejouer('reouverture', lu(ouvertures(1200, 0.5, [[0, 2000], [32000, 34000]]), (p, im) => {
+    const x = lire(p);
+    if (im.t >= 32000 && im.t < 32000 + 4 * PAS) { const t = x.long.texte; x.long = malLu(t, 1, t[1] === '6' ? '0' : '6'); }
+    return x;
+  }));
+  verifier('fausse à la réouverture (4 images) : annulée', r, { 'annulée': r.annulees === 1, 'final juste': r.finale < 1500 });
+
+  // 8. Nouveau dino : réapparition à 5 km, 1 min après la dernière lecture
+  const C = { lat: 210000, long: -150000 };
+  const reapparition = (debut, fin) => marcher(A, 300, 0, 0, 3000).concat(marcher(C, 300, 1, debut, fin));
+  r = rejouer('respawn', lu(reapparition(63000, 70000)));
+  verifier('réapparition à 5 km, sans rien faire : écartée et signalée', r, { 'écartée': r.decisions.filter(x => x.t >= 63000).every(x => x.d.etat !== 'acceptee'), 'signalée': r.visible });
+  r = rejouer('respawnLong', lu(reapparition(63000, 300000).filter(im => im.t < 3000 || im.t % 2000 < 500)));
+  verifier('  … retenue seule quand le temps la rend possible (≈ 3 min 30)', r, { 'retenue': r.finale < 1500, 'pas trop tôt': r.decisions.every(x => x.d.etat !== 'acceptee' || x.t < 3000 || x.t > 200000) });
+  r = rejouer('respawnNettoyer', lu(reapparition(63000, 70000)), { avant: f => { const p = f.proposer; let fait = false;
+    f.proposer = m => { if (m.t >= 63000 && !fait) { fait = true; f.oublier(); } return p(m); }; } });
+  verifier('  … avec « Nettoyer map » : retenue tout de suite', r, { 'retenue': r.finale < 1500, 'vite': premiereApres(r, 63000) <= 375 });
+  r = rejouer('respawnForcer', lu(reapparition(63000, 70000)), { avant: f => { const p = f.proposer; let fait = false;
+    f.proposer = m => { const d = p(m); if (d.etat === 'ecartee' && d.visible && !fait) { fait = true; f.forcer(d.position); } return d; }; } });
+  verifier('  … avec « utiliser quand même » (clic sur la pastille)', r, { 'retenue': r.finale < 1500 });
+
+  // 9. Lectures moins nettes (pluie, fond clair) : suivies, mais un grand déplacement en demande plus
+  r = rejouer('floues', lu(marcher(A, 600, 2.5, 0, 10000), p => lire(p, { nette: false })), { avant: f => f.forcer({ ...A, t: -125 }) });
+  verifier('lectures moins nettes en marchant', r, { 'suivi': r.acceptees >= 70, 'précis': r.pire < 50 });
+
+  // 10. Premier lancement : deux images fausses puis justes
+  r = rejouer('debut', lu(marcher(A, 300, 0, 0, 3000), (p, im) => {
+    const x = lire(p);
+    if (im.t < 2 * PAS) { const t = x.lat.texte; x.lat = malLu(t, 2, '0'); }
+    return x;
+  }));
+  verifier('au lancement, 2 images fausses puis justes', r, { 'rien de faux retenu': r.pire < 1500, 'final juste': r.finale < 1500 });
+
+  // 10 bis. Position de départ mal lue (3 images fausses de suite, 3 km plus loin) : les lectures justes reprennent la main en 1 s
+  r = rejouer('departFaux', lu(marcher(A, 300, 0, 0, 4000), (p, im) => {
+    const x = lire(p);
+    if (im.t < 3 * PAS) { const t = x.long.texte; x.long = malLu(t, 0, '4'); }
+    return x;
+  }));
+  const remise = r.decisions.find(x => x.t >= 3 * PAS && x.d.etat === 'acceptee');
+  verifier('départ mal lu (3 images à 3 km) : repris', r, { 'final juste': r.finale < 1500, 'repris en 1,2 s au plus': !!remise && remise.t <= 1250 });
+  // 10 ter. Réouverture du TAB mal lue à 40 m (2 images, petit écart donc retenu) : les lectures justes reprennent la main
+  r = rejouer('retourFaux', lu(ouvertures(600, 0.5, [[0, 2000], [12000, 15000]]), (p, im) => {
+    const x = lire(p);
+    if (im.t >= 12000 && im.t < 12000 + 2 * PAS) { const t = x.lat.texte, i = t.indexOf(',') - 1; x.lat = malLu(t, i, t[i] === '3' ? '7' : '3'); }
+    return x;
+  }));
+  const juste = r.decisions.filter(x => x.t >= 13250 && x.d.etat === 'acceptee').length;
+  verifier('réouverture mal lue à 40 m : reprise', r, { 'final juste': r.finale < 1500, 'suivi après 1,25 s': juste >= 10 });
+
+  // 11. Ligne droite plein nord (un seul axe change) : un vrai déplacement, pas un chiffre mal lu
+  r = rejouer('nord', lu(ouvertures(1500, Math.PI / 2, [[0, 1000], [20000, 21000], [40000, 41000]])));
+  verifier('plein nord, TAB ouvert 1 s toutes les 20 s', r, { 'toutes les ouvertures retenues': [20000, 40000].every(t0 => premiereApres(r, t0) < 1000), 'aucun écart': r.ecartees === 0 });
+
+  // 12. Variantes de l'OCR : seuls les chiffres ambigus sont proposés, au format du jeu
+  const v = IsleOCR.variantesNombre(malLu('294,527.708', 1, '5', true), 0.03).map(x => x.texte);
+  log(`${v.length === 1 && v[0] === '294,527.708' ? 'ok   ' : 'ÉCHEC'} variantes d'un 9 lu 5 ambigu : ${JSON.stringify(v)}`);
+  if (!(v.length === 1 && v[0] === '294,527.708')) echecs++;
+  const f2 = ['03,556.25', '0,123', '-103,556.250', '12,34', '1,234.5', '-0.25', '0'].map(t => `${t}:${IsleOCR.FORMAT_NOMBRE.test(t) ? 'oui' : 'non'}`).join(' ');
+  const attendu = '03,556.25:non 0,123:non -103,556.250:non 12,34:non 1,234.5:oui -0.25:oui 0:oui';
+  log(`${f2 === attendu ? 'ok   ' : 'ÉCHEC'} format du jeu : ${f2}`);
+  if (f2 !== attendu) echecs++;
+
+  log(`\n${echecs ? echecs + ' ÉCHEC(S)' : 'Tout est bon'}`);
+  sortie.innerHTML = lignes.map(l => l.startsWith('ÉCHEC') ? `<span class="ko">${l.replace(/</g, '&lt;')}</span>` : l.replace(/</g, '&lt;')).join('\n');
+  window.__resultat = lignes.join('\n');
+</script>
+</body>
+</html>

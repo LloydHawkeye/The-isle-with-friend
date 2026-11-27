@@ -16,6 +16,7 @@
 <pre id="sortie">Chargement…</pre>
 <canvas id="vue"></canvas>
 <script src="../js/ocr.js"></script>
+<script src="../reference/chiffres-ecrans.js"></script>
 <script>
   // Valeurs lues à l'œil sur les captures
   const VERITE = { lat: '-103,556.25', long: '347,904.625', alt: '28,067.433' };
@@ -103,6 +104,30 @@
     for (const [fichier, nom, verite] of REELLES) {
       const im = await charger('../../travail/captures/' + fichier);
       verifier(`reelle ${fichier} (${nom})`, contexte(im), gab, verite);
+    }
+    // Chiffres d'autres écrans (reference/chiffres-ecrans.js), appris comme le tracker au démarrage : chaque découpe
+    // (niveaux de gris) doit s'apprendre, et les captures réelles se lire sans chiffre ambigu.
+    let gabEcrans = [];
+    for (const e of window.ISLE_CHIFFRES_ECRANS) {
+      const im = await charger(e.image), c = document.createElement('canvas');
+      c.width = im.naturalWidth; c.height = im.naturalHeight;
+      const g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(im, 0, 0);
+      const a = IsleOCR.apprendre(g.getImageData(0, 0, c.width, c.height), e.texte);
+      if (a.ok) gabEcrans = gabEcrans.concat(a.gabarits); else log('DECOUPE NON APPRISE : ' + e.texte);
+    }
+    log(`chiffres d'autres écrans : ${gabEcrans.length} gabarits appris sur ${window.ISLE_CHIFFRES_ECRANS.length} découpes`);
+    const ecartAutre = l => (l && l.details ? l.details : []).filter(g => g.parCar && /\d/.test(g.c))
+      .map(g => Math.min(...Object.entries(g.parCar).filter(([c]) => c !== g.c && /\d/.test(c)).map(([, v]) => v)) - g.d);
+    for (const [jeu, gj] of [['référence seule', gab], ['+ autres écrans', gab.concat(gabEcrans)]]) {
+      let ambigus = 0, min = Infinity, justes = 0;
+      for (const [fichier, , verite] of REELLES) {
+        const im = await charger('../../travail/captures/' + fichier), ctx = contexte(im);
+        const r = IsleOCR.analyser(ctx, ctx.canvas.width, ctx.canvas.height, gj);
+        justes += ['lat', 'long', 'alt'].filter(k => r[k] && r[k].ok && r[k].texte === verite[k]).length;
+        for (const k of ['lat', 'long', 'alt']) for (const e of ecartAutre(r[k])) { min = Math.min(min, e); if (e < 0.02) ambigus++; }
+      }
+      log(`${jeu} : ${justes}/${REELLES.length * 3} justes, chiffres ambigus (écart < 0,02) : ${ambigus}, plus petit écart ${min.toFixed(3)}`);
     }
     // Interface d'une autre couleur (réglage du jeu) : rouge et vert, obtenus en tournant la teinte de toute la capture 2.
     for (const [nom, filtre] of [['rouge', 'hue-rotate(170deg)'], ['vert', 'hue-rotate(-60deg)'], ['noir et blanc', 'grayscale(1)']]) {

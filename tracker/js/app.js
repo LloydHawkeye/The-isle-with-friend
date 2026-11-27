@@ -20,7 +20,6 @@
   };
 
   const ESPECES = Object.keys(window.IsleRegimes.ESPECES).sort().concat('Autre');
-  const VITESSE_MAX = 3500;   // unités du jeu par seconde (~126 km/h), au-delà une lecture est suspecte
 
   // ---------- État ----------
   // La vie et les réglages ne durent que le temps de l'onglet : on refait souvent des dinos, chaque lancement repart de zéro.
@@ -43,7 +42,16 @@
   }
   // Statuts appris : v2 = remise à zéro unique (des lignes de décor ont pu être mémorisées comme « Perfect Diet » & co).
   if (stock.lire('versionStatuts', 1) !== 2) { stock.ecrire('statuts', null); stock.ecrire('versionStatuts', 2); }
-  let gabarits = stock.lire('gabarits', null);
+  // Gabarits des chiffres : ceux de base (capture de référence et chiffres d'autres écrans, refaits à chaque démarrage) et ceux
+  // appris sur ton écran (gardés dans ce navigateur, 368 au plus, les plus récents). Chaque chiffre lu est comparé à tous.
+  // (Avant, la liste gardée commençait par les 32 de la référence : en double, sans effet, et poussés dehors avec le temps.)
+  let gabaritsBase = [], gabaritsAppris = stock.lire('gabarits', null) || [], gabarits = gabaritsAppris;
+  const majGabarits = () => { gabarits = gabaritsBase.concat(gabaritsAppris); };
+  function ajouterAppris(nouveaux, remplacer) {
+    gabaritsAppris = (remplacer ? [] : gabaritsAppris).concat(nouveaux).slice(-368);
+    stock.ecrire('gabarits', gabaritsAppris);
+    majGabarits();
+  }
   // Onglet STATUS REPORT montré à la main (Réglages) quand la détection automatique échouait : gardé dans ce navigateur.
   IsleOCR.reglerOngletAppris(stock.lire('ongletAppris', null));
   let gabaritsLettres = [];   // appris à chaque démarrage sur le texte de la capture de référence
@@ -68,19 +76,12 @@
   const zonesEn = p => IsleZones.zonesEn(zones, p);
 
   // ---------- Position ----------
-  let precedent = null;
-  function coherent(a, b) {
-    const dt = Math.max(0.1, (b.t - a.t) / 1000);
-    return Math.hypot(b.lat - a.lat, b.long - a.long) <= VITESSE_MAX * dt + 100;
-  }
-
-  function proposerPosition(p) {
-    if (Math.abs(p.lat) > 650000 || Math.abs(p.long) > 650000) return;
-    // Deux lectures successives cohérentes entre elles = position confirmée (une lecture isolée ne suffit pas).
-    const ok = precedent && coherent(precedent, p);
-    precedent = p;
-    if (ok) accepterPosition(p);
-  }
+  // Chaque lecture du TAB passe par le filtre de position (js/position.js) : une position impossible depuis la dernière
+  // (chiffre mal lu, « - » perdu) est écartée, ou corrigée, avant d'arriver sur la carte et chez les amis.
+  // Nouveau dino ailleurs : « Nettoyer map » ; ou clic sur la pastille « Position écartée » pour la prendre quand même.
+  const filtre = IslePosition.creer();
+  if (vie.derniere) filtre.forcer(vie.derniere);   // page rechargée : on repart de la dernière position retenue
+  let derniereDecision = null;                    // dernière réponse du filtre (pastille, diagnostic)
 
   function accepterPosition(p) {
     vie.derniere = p;
@@ -122,21 +123,19 @@
 
   let derniereLecture = null;
   function placerManuel(c, texte) {
-    precedent = null;
-    accepterPosition({ lat: c.lat, long: c.long, alt: c.alt, t: Date.now(), manuel: true });
+    const p = { lat: c.lat, long: c.long, alt: c.alt, t: Date.now(), manuel: true };
+    filtre.forcer(p);   // position donnée par le joueur : sûre, les lectures suivantes partent d'elle
+    accepterPosition(p);
     // TAB vu il y a moins de 15 s : on apprend la forme exacte de tes chiffres à partir de ce que tu as collé.
     let appris = 0;
     if (texte && derniereLecture && Date.now() - derniereLecture.t < 15000) {
-      const morceaux = texte.trim().split(/,\s+/), noms = ['lat', 'long', 'alt'];
+      const morceaux = texte.trim().split(/,\s+/), noms = ['lat', 'long', 'alt'], nouveaux = [];
       morceaux.slice(0, 3).forEach((m, i) => {
         const img = derniereLecture.images[noms[i]];
         const r = img && IsleOCR.apprendre(img, m);
-        if (r && r.ok) { gabarits = gabarits.concat(r.gabarits); appris++; }
+        if (r && r.ok) { nouveaux.push(...r.gabarits); appris++; }
       });
-      if (appris) {
-        if (gabarits.length > 400) gabarits = gabarits.slice(0, 32).concat(gabarits.slice(-368));
-        stock.ecrire('gabarits', gabarits);
-      }
+      if (appris) ajouterAppris(nouveaux);
     }
     alerte(`Position placée : ${fmt(c.lat)}, ${fmt(c.long)}${appris ? ` · chiffres appris sur ton écran (${appris}/3)` : ''}`, 'info');
   }
@@ -162,49 +161,90 @@
   }
 
   // ---------- Analyse d'une image ----------
-  // Une lecture nette (écart < 0,075) est prise telle quelle. Une lecture un peu moins nette (jusqu'à 0,10, pluie ou fond clair
-  // derrière le TAB) n'est acceptée que si elle reste plausible par rapport à la dernière position connue.
-  function lectureAcceptee(l, champ) {
-    if (!l) return null;
-    const d = vie.derniere;
-    const dt = d ? Math.min(120, Math.max(1, (Date.now() - d.t) / 1000)) : 0;
-    const proche = v => d && Math.abs(v - d[champ]) <= VITESSE_MAX * dt + 500;
-    // Signe « - » perdu (ou en trop) : l'opposé de la lecture tombe pile sur la dernière position, pas la lecture elle-même.
-    const signe = v => (d && !proche(v) && proche(-v)) ? -v : v;
-    if (l.ok) return signe(l.valeur);
-    if (!l.plausible || !d) return null;
-    const v = signe(l.valeurPlausible);
-    return proche(v) ? v : null;
-  }
-
-  // Les chiffres de référence viennent d'une autre capture : sur ton écran, un chiffre peut ressembler un peu moins (ex. le « 4 »).
-  // Quand une coordonnée est acceptée mais lue moins nettement, on apprend ses chiffres sur ton écran (au plus toutes les 10 s),
-  // pour que les lectures suivantes redeviennent nettes. Seulement si le texte lu est déjà au bon format, sans réparation.
+  // Les chiffres de base viennent d'autres écrans : sur le tien, un chiffre peut ressembler un peu moins (ex. le « 4 »).
+  // Quand une position retenue a été lue moins nettement, on apprend ses chiffres sur ton écran (au plus toutes les 10 s),
+  // pour que les lectures suivantes redeviennent nettes. Seulement sur une lecture sûre : retenue telle quelle (ni corrigée
+  // ni réparée) dans la continuité des précédentes. Apprendre une fausse lecture fausserait toutes les suivantes.
   let dernierApprentissage = 0;
-  function apprendreDeLEcran(r, acceptees) {
-    if (!gabarits || !derniereLecture || Date.now() - dernierApprentissage < 10000) return;
-    let appris = 0;
+  function apprendreDeLEcran(r, retenue) {
+    if (!derniereLecture || Date.now() - dernierApprentissage < 10000) return;
+    const nouveaux = [];
     for (const k of ['lat', 'long']) {
       const l = r[k], img = derniereLecture.images[k];
-      if (!l || !img || l.pire < 0.04 || !/^-?\d{1,3}(,\d{3})*(\.\d{1,3})?$/.test(l.texte)) continue;
-      if (Math.abs(parseFloat(l.texte.replace(/,/g, '')) - acceptees[k]) > 0.001) continue;   // signe corrigé : on n'apprend pas
+      if (!l || !img || !l.ok || l.pire < 0.04 || Math.abs(l.valeur - retenue[k]) > 0.001) continue;
       const a = IsleOCR.apprendre(img, l.texte);
-      if (a.ok) { gabarits = gabarits.concat(a.gabarits); appris++; }
+      if (a.ok) nouveaux.push(...a.gabarits);
     }
-    if (!appris) return;
+    if (!nouveaux.length) return;
     dernierApprentissage = Date.now();
-    if (gabarits.length > 400) gabarits = gabarits.slice(0, 32).concat(gabarits.slice(-368));
-    stock.ecrire('gabarits', gabarits);
+    ajouterAppris(nouveaux);
+  }
+
+  // Réponse du filtre de position à la lecture d'une image.
+  function appliquerDecision(d, r) {
+    if (d.etat === 'acceptee') {
+      accepterPosition(d.position);
+      if (d.sure && !d.saut && filtre.soutien >= 3) apprendreDeLEcran(r, d.position);
+    } else if (d.etat === 'annulee') {
+      // Grand déplacement annulé (lecture fausse à l'ouverture du TAB) : ses points quittent le trajet, chez les amis aussi.
+      const faux = vie.trace.filter(p => p.t >= d.depuis);
+      faux.forEach(p => IsleRooms.retirerPoint(p));
+      vie.trace = vie.trace.filter(p => p.t < d.depuis);
+      vie.derniere = { ...d.position };
+      IsleRooms.publier(vie.derniere);
+      sauver(); majCarte(false); rendrePosition();
+    }
+  }
+
+  // Distance en unités du jeu (centimètres), écrite en mètres ou kilomètres.
+  const enMetres = u => (u >= 100000 ? `${(u / 100000).toLocaleString('fr-FR', { maximumFractionDigits: 1 })} km` : `${Math.round(u / 100)} m`);
+  function texteDecision(d) {
+    if (!d) return '—';
+    if (d.etat === 'acceptee') {
+      const c = d.corrections.map(x => (x.type === 'signe' ? `signe de ${x.axe} (${x.de})` : `${x.axe} ${x.de} → ${x.vers}`));
+      return 'position retenue' + (c.length ? ` après correction : ${c.join(', ')}` : '') + (d.saut ? ' · grand déplacement' : '')
+        + (d.reprise ? ' · reprise après des lectures écartées' : '');
+    }
+    if (d.etat === 'attente') return `en attente : ${d.nombre}/${d.besoin} images qui concordent`;
+    if (d.etat === 'ecartee') return `écartée : ${enMetres(d.distance)} de la dernière position, ${enMetres(d.max)} possibles au plus`;
+    if (d.etat === 'annulee') return 'grand déplacement annulé : les images suivantes sont revenues près d’avant';
+    return 'coordonnées illisibles';
+  }
+
+  // Pastille du TAB : lecture, attente, ou position écartée (lue trop loin de la dernière ; un clic propose de la prendre).
+  function rendreEtatTab(confirme, d) {
+    const ecart = !!d && d.etat === 'ecartee' && d.visible, e = $('etatTab');
+    e.textContent = ecart ? 'Position écartée' : confirme ? 'TAB ouvert : lecture' : 'En attente du TAB';
+    e.className = 'pastille ' + (ecart ? 'ecart' : confirme ? 'ok' : 'attente');
+    e.title = ecart ? `Position lue à ${enMetres(d.distance)} de la précédente, trop loin pour un dino en si peu de temps : ignorée (chiffre mal lu ?).\n`
+        + 'Nouveau dino : « Nettoyer map ». Clic ici : utiliser quand même cette position.'
+      : confirme ? '' : 'TAB ouvert mais pas reconnu ? Clique ici pour montrer l’onglet au tracker.';
+  }
+  function utiliserPositionEcartee() {
+    const d = derniereDecision;
+    if (!d || d.etat !== 'ecartee') return;
+    if (!confirm(`Position lue à ${enMetres(d.distance)} de la précédente : trop loin pour un dino en si peu de temps, elle est ignorée (chiffre mal lu ?).\n\n`
+      + 'Nouveau dino ? Clique plutôt sur « Annuler », puis sur « Nettoyer map » : ton trajet repartira de là.\n\n'
+      + 'OK : utiliser quand même cette position, sans rien effacer.')) return;
+    const p = { ...d.position, t: Date.now() };
+    filtre.forcer(p);
+    accepterPosition(p);
+    oublierEcart();
+  }
+  // Plus de position écartée en attente (prise quand même, ou Nettoyer map) : la pastille repasse en lecture tout de suite.
+  function oublierEcart() {
+    derniereDecision = null;
+    if ($('etatTab').classList.contains('ecart')) rendreEtatTab(true, null);
   }
 
   function traiterAnalyse(r, ctx) {
-    const lat = r.tab ? lectureAcceptee(r.lat, 'lat') : null, long = r.tab ? lectureAcceptee(r.long, 'long') : null;
-    // TAB « confirmé » = au moins une coordonnée lue pour de bon. Un cadre cyan du jeu, ou une scène claire, peut ressembler
-    // à l'onglet : sans cette confirmation, on lisait des « statuts » dans le décor (herbe, pluie…).
-    const confirme = lat != null || long != null;
-    $('etatTab').textContent = confirme ? 'TAB ouvert : lecture' : 'En attente du TAB';
-    $('etatTab').className = 'pastille ' + (confirme ? 'ok' : 'attente');
-    $('etatTab').title = confirme ? '' : 'TAB ouvert mais pas reconnu ? Clique ici pour montrer l’onglet au tracker.';
+    // TAB « confirmé » = au moins une coordonnée lisible. Un cadre du jeu, ou une scène claire, peut ressembler à l'onglet :
+    // sans cette confirmation, on lisait des « statuts » dans le décor (herbe, pluie…).
+    const lisible = k => !!(r[k] && (r[k].ok || r[k].plausible));
+    const confirme = !!r.tab && (lisible('lat') || lisible('long'));
+    const d = r.tab && r.lat && r.long ? filtre.proposer({ lat: r.lat, long: r.long, alt: r.alt && r.alt.ok ? r.alt.valeur : null, t: Date.now() }) : null;
+    if (d) derniereDecision = d;
+    rendreEtatTab(confirme, d);
     imageRecue = true;
     $('perf').textContent = `${r.ms.toFixed(0)} ms`;
     rendreDiagnostic(r, ctx);
@@ -212,10 +252,7 @@
     if (!r.tab) return;
     // Images des valeurs gardées quelques secondes : si l'utilisateur colle sa position, on apprend ses chiffres.
     if (r.zones) derniereLecture = { t: Date.now(), images: Object.fromEntries(['lat', 'long', 'alt'].filter(k => r.zones[k]).map(k => [k, IsleOCR.extraireRect(ctx, r.zones[k])])) };
-    if (lat != null && long != null) {
-      apprendreDeLEcran(r, { lat, long });
-      proposerPosition({ lat, long, alt: r.alt && r.alt.ok ? r.alt.valeur : null, t: Date.now() });
-    }
+    if (d) appliquerDecision(d, r);
     if (!confirme) return;   // pas de TAB lisible : ni croissance ni statuts
     proposerCroissance(r.croissance);
     // Statuts seulement si le Status Report est vraiment affiché (bloc « Asset Location » trouvé).
@@ -338,7 +375,9 @@
     traiterAnalyse(r, capture.ctx);
   }
   // Pastille « En attente du TAB » : ouvre ce dépannage (et le bloc Réglages s'il est replié).
+  // « Position écartée » : propose d'utiliser quand même la position lue.
   function ouvrirDepannageTab() {
+    if ($('etatTab').classList.contains('ecart')) return utiliserPositionEcartee();
     if (!$('etatTab').classList.contains('attente')) return;
     const bloc = $('calibTab').closest('section');
     if (bloc.classList.contains('replie')) bloc.querySelector('h2').click();
@@ -355,6 +394,7 @@
       + (a ? `onglet STATUS REPORT trouvé en ${a.boite.x},${a.boite.y} (échelle ${a.s.toFixed(3)}, couleur ${a.couleur})\n` : 'onglet STATUS REPORT introuvable (TAB fermé ou autre onglet ?)\n')
       + (appris ? `onglet appris : couleur ${appris.couleur}, texte ${Math.round(appris.texte * 100)} %\n` : '')
       + ['lat', 'long', 'alt'].map(k => `${k} : ${r[k] ? r[k].texte : '∅'} ${r[k] && r[k].ok ? '✓' : r[k] && r[k].plausible ? '≈ (moins nette : gardée si proche de ta dernière position)' : '✗'}${r[k] ? ` (écart ${r[k].pire.toFixed(3)})` : ''}`).join('\n')
+      + `\nfiltre de position : ${r.tab ? texteDecision(derniereDecision) : '—'}`
       + `\ncroissance brute : ${pct(r.croissance)} · lignes de statut : ${(r.statuts || []).length} · ${r.ms.toFixed(1)} ms`;
     const box = $('diagImages');
     box.replaceChildren();
@@ -469,6 +509,18 @@
     return { ok: true, gabarits: g };
   }
 
+  // Chiffres d'autres écrans (reference/chiffres-ecrans.js, avec leur texte exact) : appris en plus de la capture de référence.
+  // Avec la référence seule, sur de vraies captures, un 9 passait presque pour un 5 ; avec eux, plus aucun chiffre ambigu.
+  async function apprendreEcrans() {
+    const lots = await Promise.all((window.ISLE_CHIFFRES_ECRANS || []).map(e => charger(e.image).then(img => {
+      const c = el('canvas', { width: img.naturalWidth, height: img.naturalHeight }), g = c.getContext('2d', { willReadFrequently: true });
+      g.drawImage(img, 0, 0);
+      const a = IsleOCR.apprendre(g.getImageData(0, 0, c.width, c.height), e.texte);
+      return a.ok ? a.gabarits : [];
+    }, () => [])));
+    return lots.flat();
+  }
+
   async function apprendreReference() {
     if (!window.ISLE_REFERENCE_TAB) throw new Error('reference absente');
     const img = await charger(window.ISLE_REFERENCE_TAB);
@@ -477,7 +529,8 @@
     ctx.drawImage(img, 0, 0);
     const r = apprendreDepuis(ctx, c.width, c.height, REFERENCE.valeurs);
     if (!r.ok) throw new Error('apprentissage de référence impossible : ' + r.message);
-    if (!gabarits) { gabarits = r.gabarits; stock.ecrire('gabarits', gabarits); }
+    gabaritsBase = r.gabarits.concat(await apprendreEcrans());
+    majGabarits();
     const an = IsleOCR.analyser(ctx, c.width, c.height, gabarits);
     statuts.initialiser(an.statuts.map((l, i) => ({ nom: REFERENCE.statuts[i] || 'Statut ' + (i + 1), categorie: 'neutre', f: l.f })));
     // Lettres : statuts, aliments (sans l'icône α/β/γ, d'où le départ décalé) et ligne du profil.
@@ -502,8 +555,7 @@
     const morceaux = $('calCoords').value.trim().split(/,\s+/);
     const r = apprendreDepuis(capture.ctx, capture.toile.width, capture.toile.height, { lat: morceaux[0], long: morceaux[1], alt: morceaux[2] });
     if (!r.ok) { alerte('Échec : ' + r.message, 'attention'); return; }
-    gabarits = r.gabarits;
-    stock.ecrire('gabarits', gabarits);
+    ajouterAppris(r.gabarits, true);   // remplace ce qui avait été appris sur ton écran (les chiffres de base restent)
     alerte('Chiffres réappris sur ton écran.', 'succes');
   }
 
@@ -573,12 +625,12 @@
     const proche = (a, b) => Math.hypot(a.lat - b.lat, a.long - b.long) <= 5;
     const avant = vie.trace.length;
     vie.trace = vie.trace.filter(p => !liste.some(r => proche(p, r)));
-    // Si c'était ma position actuelle, je reviens au point précédent du trajet.
+    // Si c'était ma position actuelle, je reviens au point précédent du trajet : le filtre de position repart de lui.
     if (vie.derniere && liste.some(r => proche(vie.derniere, r))) {
       const der = vie.trace[vie.trace.length - 1];
       vie.derniere = der ? { ...der } : null;
+      filtre.forcer(vie.derniere);
     } else if (vie.trace.length === avant) return;
-    precedent = null;
     sauver();
     majCarte(false);
     rendrePosition();
@@ -621,7 +673,8 @@
       sauver(); rendreConditions();
     });
     $('btnCapture').onclick = () => (capture.actif ? capture.arreter() : capture.demarrer());
-    const recommencer = () => { vie = nouvelleVie(); IsleRooms.nouvelleTrace(); sauver(); precedent = null; tamponCroissance.length = 0; majCarte(false); rendrePosition(); rendreCroissance(); suivreRegime(); };
+    // Nettoyer map : nouvelle vie, et le filtre de position oublie l'ancienne (un nouveau dino apparaît n'importe où).
+    const recommencer = () => { vie = nouvelleVie(); IsleRooms.nouvelleTrace(); sauver(); filtre.oublier(); oublierEcart(); tamponCroissance.length = 0; majCarte(false); rendrePosition(); rendreCroissance(); suivreRegime(); };
     $('btnResetPrime').onclick = () => { IslePrime.annulerCorrections(vie); sauver(); rendreConditions(); };
     $('btnVie').onclick = () => { if (confirm('Nettoyer la map ? Ton trajet, les zones visitées et les conditions Prime seront remis à zéro.')) recommencer(); };
     $('btnRecal').onclick = recalibrer;
@@ -639,7 +692,7 @@
     });
     rendreOngletAppris();
     $('btnReinit').onclick = async () => {
-      gabarits = null;
+      gabaritsAppris = [];
       stock.ecrire('gabarits', null);
       statuts.oublier();
       await apprendreReference(); statuts.rendreAppris();
@@ -678,7 +731,7 @@
 
     // L'aperçu de la carte se télécharge pendant l'apprentissage des chiffres (calcul local).
     const apercu = chargerApercu();
-    try { await apprendreReference(); } catch (e) { alerte('Données de référence absentes : lance outils\\generer-donnees.ps1, puis réapprends dans Réglages.', 'attention'); gabarits = gabarits || []; statuts.secours(); }
+    try { await apprendreReference(); } catch (e) { alerte('Données de référence absentes : lance outils\\generer-donnees.ps1, puis réapprends dans Réglages.', 'attention'); majGabarits(); statuts.secours(); }
     statuts.rendreAppris();
 
     // Pas d'aperçu (absent chez l'hôte, ou 3 échecs) : on attend directement la carte complète, progression à l'écran.
@@ -712,11 +765,12 @@
     $('chargement').hidden = true;
 
     // Accès pour le banc de test
-    window.IslePlus = { carte: () => carte, capture, traiterAnalyse, lireCoordonnees, placerManuel, proposerPosition, proposerCroissance,
+    window.IslePlus = { carte: () => carte, capture, filtre, traiterAnalyse, lireCoordonnees, placerManuel, proposerCroissance,
       classerTexte: IsleStatuts.classerTexte, nomConnu: IsleStatuts.nomConnu, nomDepuisTexte: IsleStatuts.nomDepuisTexte, fautes: IsleStatuts.fautes,
       filtrerSurAliments: noms => calques.filtrerSurAliments(noms), distanceBord: IsleZones.distanceBord, zones: () => zones, versNorm, zonesEn,
       evaluer: () => IslePrime.evaluer(vie),
-      get vie() { return vie; }, get gabarits() { return gabarits; }, get gabaritsLettres() { return gabaritsLettres; },
+      get vie() { return vie; }, get gabarits() { return gabarits; }, get gabaritsBase() { return gabaritsBase; }, get gabaritsLettres() { return gabaritsLettres; },
+      get derniereDecision() { return derniereDecision; },
       get statutsConnus() { return statuts.connus; }, get inconnus() { return statuts.inconnus; } };
   }
 

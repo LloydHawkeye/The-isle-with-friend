@@ -361,14 +361,18 @@
     return d / s.f.length + 2 * da * da;
   }
 
+  // Gabarit le plus proche. parCar : distance au meilleur gabarit de chaque caractère, pour savoir de quoi un chiffre se
+  // rapproche le plus après lui (un 3 lu près d'un 8) : le filtre de position s'en sert pour corriger un chiffre mal lu.
   function classer(s, gabarits) {
     let best = null, d1 = Infinity, d2 = Infinity;
+    const parCar = {};
     for (const t of gabarits) {
       const d = distance(s, t);
+      if (!(parCar[t.c] <= d)) parCar[t.c] = d;
       if (d < d1) { if (best && best.c !== t.c) d2 = d1; d1 = d; best = t; }
       else if (d < d2 && t.c !== best.c) d2 = d;
     }
-    return best ? { c: best.c, d: d1, marge: d2 - d1 } : null;
+    return best ? { c: best.c, d: d1, marge: d2 - d1, parCar } : null;
   }
 
   // Coupe un caractère trop large à la colonne la plus sombre de son milieu.
@@ -392,11 +396,12 @@
       if (a.n >= 2 && b.n >= 2) {
         const ra = lireGlyphe(m, a, L, gabarits, amax, prof + 1), rb = lireGlyphe(m, b, L, gabarits, amax, prof + 1);
         if ((ra.somme + rb.somme) / (ra.n + rb.n) < r.d * 0.6) {
-          return { c: ra.c + rb.c, somme: ra.somme + rb.somme, n: ra.n + rb.n, max: Math.max(ra.max, rb.max), marge: Math.min(ra.marge, rb.marge) };
+          return { c: ra.c + rb.c, somme: ra.somme + rb.somme, n: ra.n + rb.n, max: Math.max(ra.max, rb.max), marge: Math.min(ra.marge, rb.marge),
+            details: ra.details.concat(rb.details) };
         }
       }
     }
-    return { c: r.c, somme: r.d, n: 1, max: r.d, marge: r.marge };
+    return { c: r.c, somme: r.d, n: 1, max: r.d, marge: r.marge, details: [{ c: r.c, d: r.d, parCar: r.parCar }] };
   }
 
   // Deux chiffres collés : on coupe tant qu'un bloc est plus large qu'un chiffre connu.
@@ -413,7 +418,10 @@
     return res;
   }
 
-  const FORMAT_NOMBRE = /^-?\d{1,3}(,\d{3})*(\.\d{1,3})?$/;
+  // Format affiché par le jeu : groupes de 3 chiffres, 3 décimales au plus, sans zéro inutile. Le jeu n'écrit jamais
+  // « 03,556 » ni « 0,123 », ni de zéro en fin de décimales (« -103,556.25 », « 300,767 ») : une lecture qui en contient
+  // un a perdu ou mal lu un chiffre.
+  const FORMAT_NOMBRE = /^-?(0|[1-9]\d{0,2}(,\d{3})*)(\.\d{0,2}[1-9])?$/;
 
   // Signe « - » devant le nombre : un trait fin, souvent plus pâle que les chiffres (lissage sur 2 lignes de pixels),
   // que glyphes() écarte alors comme du bruit. On cherche à gauche du premier chiffre un trait horizontal à mi-hauteur,
@@ -438,14 +446,15 @@
     const L = ligneRef(gs);
     gs = scinder(m, gs, L, gabarits);
     const amax = Math.max(...gabarits.filter(t => /\d/.test(t.c)).map(t => t.a), 0.5);
-    let texte = '', pire = 0, margeMin = Infinity;
+    let texte = '', pire = 0, margeMin = Infinity, details = [];
     for (const g of gs) {
       const r = lireGlyphe(m, g, L, gabarits, amax);
       texte += r.c;
       pire = Math.max(pire, r.max);
       margeMin = Math.min(margeMin, r.marge);
+      details = details.concat(r.details);
     }
-    if (!texte.startsWith('-') && tiretAvant(m, gs[0], L)) texte = '-' + texte;
+    if (!texte.startsWith('-') && tiretAvant(m, gs[0], L)) { texte = '-' + texte; details.unshift({ c: '-', d: 0, tiret: true }); }
     // Nette jusqu'à 0,075 : mesuré sur la capture décalée / redimensionnée, des lectures justes montent à 0,09 sans aucun chiffre faux
     // (les erreurs vues sont des points ou virgules perdus, que le format attrape). Un « 4 » d'écran réel donnait 0,054 à 0,063.
     const format = FORMAT_NOMBRE.test(texte), ok = format && pire < 0.075;
@@ -456,7 +465,27 @@
     // plausible : format valide (après réparation) mais lecture moins nette (jusqu'à 0,10) ; l'appelant la confronte à la dernière position connue.
     const plausible = FORMAT_NOMBRE.test(repare) && pire < 0.10;
     return { texte, ok, plausible, valeurPlausible: plausible ? parseFloat(repare.replace(/,/g, '')) : NaN,
-      valeur: ok ? parseFloat(texte.replace(/,/g, '')) : NaN, pire, marge: margeMin };
+      valeur: ok ? parseFloat(texte.replace(/,/g, '')) : NaN, pire, marge: margeMin, details };
+  }
+
+  const nombre = t => parseFloat(t.replace(/,/g, ''));
+
+  // Autres lectures possibles d'un nombre lu, pour le filtre de position (js/position.js) : un chiffre remplacé par un autre
+  // qui lui ressemble presque autant (coût = écart de ressemblance en plus, ex. un 9 lu 5). Le signe, lui, est essayé par le filtre.
+  // Seules les variantes au format du jeu sont gardées, de la moins coûteuse à la plus coûteuse.
+  function variantesNombre(l, coutMax) {
+    if (!l || !l.details || !FORMAT_NOMBRE.test(l.texte)) return [];
+    const t = l.texte, res = [];
+    l.details.forEach((g, i) => {
+      if (!/\d/.test(g.c) || !g.parCar) return;
+      for (let c = 0; c <= 9; c++) {
+        const k = String(c), dk = g.parCar[k];
+        if (k === g.c || dk == null || dk - g.d > coutMax) continue;
+        const v = t.slice(0, i) + k + t.slice(i + 1);
+        if (FORMAT_NOMBRE.test(v)) res.push({ texte: v, valeur: nombre(v), cout: dk - g.d, rang: i });
+      }
+    });
+    return res.sort((a, b) => a.cout - b.cout);
   }
 
   // Apprentissage : l'utilisateur donne la valeur affichée, on mémorise la forme de chaque caractère.
@@ -643,7 +672,7 @@
     return res;
   }
 
-  global.IsleOCR = { REF, ZONES, rect, localiser, zonesValeurs, extraireRect, analyser, apprendre, lireNombre, lireCroissance,
+  global.IsleOCR = { REF, ZONES, FORMAT_NOMBRE, rect, localiser, zonesValeurs, extraireRect, analyser, apprendre, lireNombre, variantesNombre, lireCroissance,
     lignesStatuts, distanceLigne, extraire, apprendreTexte, lireTexte, bandesTexte, apprendreOnglet, reglerOngletAppris,
     get ongletAppris() { return ongletAppris; } };
 })(window);

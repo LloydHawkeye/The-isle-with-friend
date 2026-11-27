@@ -82,7 +82,8 @@
   #diagImages canvas { display: block; max-width: 100%; margin-top: 4px; background: #000; border: 1px solid var(--bord); }
   #apercuTab { display: block; width: 100%; min-height: 40px; margin: 6px 0 4px; background: #000; border: 1px solid var(--bord); cursor: crosshair; }
   #calibMessage:empty { display: none; }
-  #etatTab.attente { cursor: pointer; }
+  #etatTab.attente, #etatTab.ecart { cursor: pointer; }
+  .pastille.ecart { background: #42201a; color: #ff9b7a; }
   .saisie { display: flex; gap: 6px; margin-top: 8px; }
   .saisie input { flex: 1; min-width: 0; }
   #calques > label, #calques summary label { display: inline; }
@@ -285,9 +286,11 @@
 <script src="donnees/gateway-couches.js"></script>
 <script src="donnees/icones.js"></script>
 <script src="reference/tab-1080p.js"></script>
+<script src="reference/chiffres-ecrans.js"></script>
 <script src="js/regimes.js"></script>
 <script src="js/outils.js"></script>
 <script src="js/ocr.js"></script>
+<script src="js/position.js"></script>
 <script src="js/zones.js"></script>
 <script src="js/prime.js"></script>
 <script src="js/statuts.js"></script>
